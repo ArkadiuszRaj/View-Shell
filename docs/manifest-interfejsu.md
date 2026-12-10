@@ -190,10 +190,31 @@ Od lewej:
    - **menu programu**, po kilka: SELtrace Umieść, Trasowanie, Projekt, Analiza, Symulacja,
      Części, Biblioteka, Narzędzia; SELforge Projekt, Build, Debug; SELscope Sesja, Wykonanie.
      Najwyżej ok. dziesięciu menu w pasku; więcej znaczy, że któreś trzeba połączyć.
-   - **Pomoc**: podręcznik (F1, otwiera panel Pomoc), skróty klawiszowe, o programie (wersja,
-     licencje, diagnostyka: czasy, wersje bibliotek).
+   - **Pomoc**: podręcznik (F1, otwiera panel Pomoc), skróty klawiszowe, **O programie…**
+     (niżej).
 3. **Nazwa dokumentu**: po prawej, `flex: 1`, wyszarzona, ucięta wielokropkiem, pełna ścieżka
    w podpowiedzi; znak ● przy niezapisanych zmianach. Oddaje miejsce jako pierwsza.
+
+**Pomoc › O programie** to jedno okno całej rodziny, `shell/About.tsx` z View-Shell (program
+go nie przerabia, daje tylko `docs/about.json`), po polsku i angielsku, w tej kolejności:
+
+1. **program**: logo, nazwa i wersja (wersja z `git describe` przy budowaniu, jak nazwy paczek:
+   `1.7`, `1.7+3.gabc1234`);
+2. **czym jest**: jedno, dwa zdania opisu;
+3. **licencja**: dwa zdania, te same w każdym programie (freeware rodziny, `LICENSE.txt`
+   View-Shell), i link rozwijający w oknie pełny tekst;
+4. **wersja na GitHubie**: najnowsze wydanie z `<repozytorium>-release`, pytane tak samo jak
+   przez aktualizację (`upgrade/`, ta sama pamięć ETag); gdy jest nowsze, przycisk aktualizacji
+   programu (paczka pobierana, sprawdzana SHA-256 i instalowana w okienku aktualizacji) i krótka
+   lista jego zmian z notatek wydania („Zmiany / Changes”); bez sieci „nie udało się sprawdzić”;
+5. **co się zmieniło** w tej wersji od poprzedniego tagu: krótka lista z tematów commitów
+   (pierwsza fraza, do ok. 100 znaków, bez scaleń, podbić wersji, literówek, zrzutów, samego CI
+   i adresów e-mail), zapisana przy budowaniu, bo paczka nie ma gita.
+
+Dane z jednego zapytania `GET /api/about` (`about/server/about.ts`). To, co tylko jeden program
+pokazuje (diagnostyka: czasy, wersje bibliotek), idzie pod licencję (`children`). Okno zamyka
+się jak okna z rozdziału [16](#16-okno-ustawień-dokumentu): ✕, Escape, klik obok; na wąskim
+ekranie zajmuje prawie całą szerokość, a jego treść przewija się w nim.
 
 Menu, które dotyczy tylko jednego z dwóch dokumentów (Trasowanie tylko płytki), **stoi
 zawsze**; jego pozycje są wyszarzone, gdy ten dokument nie jest aktywny. Dwa edytory w jednym
@@ -589,6 +610,7 @@ pierwszym programie, który ich potrzebuje, i dokłada do `shell/`:
 | `StatusButton` (nagłówki, filtr, akcje, `open`), `MenuButton` | `Status.tsx` | SELforge (`.status-btn`), SELect (`StatusMenu`), SELscope (`MenuButton`) |
 | `HelpPanel` (zagnieżdżone listy, `<img>`, kotwice bez polskich znaków, kilka dokumentów) | `Help.tsx` | SELtrace, GED View (`Help.tsx`), PC View, SELect |
 | `storage` (`stored` / `store`) | `store.ts` | GED View |
+| `About` (Pomoc › O programie), `/api/about`, lista zmian przy budowaniu | `About.tsx`, `about/`, `tools/about.mjs` | nowe (12.2026); okna „O programie” CAD View, FITS View, Part View i in. |
 | zmienne `--hit`, style stref | `shell.css` | GED View (`:root`), SELtrace |
 | `bus`, stan w hookach | — | SELforge (`appState.ts`) |
 | `Welcome` z ostatnimi | — | GED View (`Catalog.tsx`), SELforge (`Welcome.tsx`) |

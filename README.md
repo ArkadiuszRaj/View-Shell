@@ -15,8 +15,12 @@
 |--------|------|---------|
 | `shell/` | the parts of the window: menu bar, toolbar and palette, rail and panels, status bar, tooltips, gestures, the manual (React) | `shell/README.md` |
 | `upgrade/` | a newer release of the program offered, fetched, checked against its SHA-256 and installed the way the program was installed (fastify server + a box on the page) | `upgrade/README.md` |
+| `about/`, `shell/About.tsx`, `tools/about.mjs` | Help › About: the program, its description and license, the latest version on GitHub, what changed (the program's `docs/about.json`, the changes written at build time) | `about/README.md` |
 | `docs/manifest-interfejsu.md` | the interface manifest of the family (Polish) | |
 | `tools/manual_pdf.py` | the program's manual (`docs/podrecznik.md`, `docs/manual.md`) as a PDF to read and print | below |
+| `LICENSE.txt` | the freeware license of every View program (English, then Polish); each program's `LICENSE` is a copy of it | below |
+| `tools/third_party.mjs` | THIRD-PARTY-NOTICES of a package: Node.js, the production node_modules, what the page bundles, with their licenses' texts | below |
+| `tools/mk_release.sh` | a release: the packages through the gate, the manual's PDFs, the notes with the SHA-256 table and the short list of changes, published on GitHub | below |
 
 ```sh
 git submodule add git@github.com:ArkadiuszRaj/View-Shell.git src/view-shell
@@ -24,8 +28,51 @@ git submodule update --init          # after a clone of the program
 git -C src/view-shell pull && git add src/view-shell   # a newer View-Shell
 ```
 
-The tests (`shell/*.test.ts`, `upgrade/server/*.test.ts`) run with the tests of every program
+The tests (`shell/*.test.ts`, `upgrade/server/*.test.ts`, `about/server/*.test.ts`, `tools/*.test.ts`) run with the tests of every program
 that has the submodule (its vitest takes `src/**/*.test.ts`).
+
+## Licenses
+
+Every View program has one license: freeware (`LICENSE.txt` here, English then Polish; the
+sources are private, the packages public). A program's `LICENSE` is a copy of it (GitHub and
+the packagers look for it at the root), its package.json says `"license": "SEE LICENSE IN
+LICENSE"` and `"private": true`, its debian/copyright a `License: freeware` block with the text.
+Help › About says it in two sentences, the same in every program. (View-Shell's own code is
+MIT: `LICENSE`.)
+
+The components of other authors a package carries are listed, with their licenses' texts, in
+its THIRD-PARTY-NOTICES, beside LICENSE (point 5 of the license; MIT, BSD and Apache want their
+notices shipped). The program's packaging/package.sh writes it when it stages a package:
+
+```sh
+node src/view-shell/tools/third_party.mjs . --name "FITS View" --version "$version" \
+     --node "$node_version" --node-license "$lib/node/LICENSE" --out "$stage/THIRD-PARTY-NOTICES.txt"
+```
+
+Node.js (the runtime of the package), the production node_modules (package-lock.json), what
+the page's bundle took from node_modules (React: the imports of src/client, src/shared and
+shell/, with what they need), and `packaging/third-party.txt` when the program carries
+something not from npm. No e-mail address (the names stay).
+
+## A release
+
+```sh
+tools/mk_release.sh v1.7          # the program's own: exec src/view-shell/tools/mk_release.sh "$@"
+tools/mk_release.sh --dry-run v1.7
+```
+
+One script for the family (it was a copy in every repository): the tag, `make packages` (the
+gate `make test` in it) into `artefacts/release-TAG/`, the manual's PDFs where the Makefile has
+`manual`, the notes (the table `| \`file\` | size | \`sha-256\` |` that upgrade/ checks a
+package against, how to install, the manual, "Zmiany / Changes": `tools/about.mjs --md`),
+published in `<repository>-release` when it exists, its README and images written there.
+`--help` says the rest. A program's `tools/mk_release.sh` is three lines:
+
+```sh
+#!/usr/bin/env bash
+# the release: View-Shell's tools/mk_release.sh (the submodule src/view-shell)
+cd "$(dirname "$0")/.." && exec src/view-shell/tools/mk_release.sh "$@"
+```
 
 ## The manual as a PDF
 

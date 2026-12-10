@@ -21,7 +21,8 @@
 // The choices of the page (do not check, skip a version) are kept in <cache>/upgrade.json: the
 // port, and with it the storage of the browser, changes at every start.
 //
-//   registerUpgrade(app, { id: "fits-viewer", repo: "FITS-View", version, root: packageRoot(here), cache, stop })
+//   const upgrade = registerUpgrade(app, { id: "fits-viewer", repo: "FITS-View", version, root: packageRoot(here), cache, stop })
+//   registerAbout(app, { version, root: packageRoot(here), latest: upgrade.latest })   (about/server/about.ts)
 
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -81,6 +82,24 @@ export interface UpgradeState {
   /** the fetch and the install: the bytes so far; ready: the new version is in place (onRestart:
    *  fetched, installed by "start the new version": Windows) */
   progress?: { done: number; total: number; ready?: boolean; error?: string; onRestart?: boolean };
+}
+
+/** the latest release as Help › About shows it (about/server/about.ts) */
+export interface LatestRelease {
+  tag: string;
+  /** the tag without its v */
+  version: string;
+  url: string;
+  /** its notes (the list of its changes in them) */
+  notes?: string;
+  /** a package for this installation: the update action can install it */
+  installable?: boolean;
+}
+
+/** what registerUpgrade gives the rest of the server */
+export interface Upgrade {
+  /** the latest release (GitHub asked once a run, as for the offer; when the checks are off, at the first call) */
+  latest: () => Promise<LatestRelease | undefined>;
 }
 
 /** the folder of the package.json above `from` (the built server: dist/server, dist/node/server, …) */
@@ -287,7 +306,7 @@ const run = (cmd: string, args: string[]) =>
     execFile(cmd, args, { windowsHide: true, maxBuffer: 1 << 24 }, (err, _o, stderr) => (err ? reject(new Error(`${cmd}: ${(stderr || err.message).trim().split("\n").slice(-2).join(" ")}`)) : resolve())),
   );
 
-export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): void {
+export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrade {
   const kind = installKind(o.id, o.root);
   const settingsFile = path.join(o.cache, "upgrade.json");
   const settings = (): { check?: boolean; skip?: string } => {
@@ -511,4 +530,14 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): void {
     if (b.check) await look(true);
     return state();
   });
+
+  return {
+    latest: async () => {
+      // Help › About asked: GitHub once, even with the checks off (an ETag answer costs nothing)
+      await look(!at);
+      if (!rel) return undefined;
+      const s = state();
+      return { tag: rel.tag, version: rel.tag.replace(/^v/, ""), url: rel.url, notes: rel.notes, installable: s.installable };
+    },
+  };
 }

@@ -36,5 +36,10 @@ import { mountUpgrade } from "../view-shell/upgrade/client/upgrade";
 mountUpgrade("CAD View", { headers, unsaved: () => hasUnsaved() });
 ```
 
+`registerUpgrade` returns `{ latest }`: the latest release (asked once a run, as for the offer),
+for Help › About (`about/server/about.ts`: `registerAbout(app, { …, latest: upgrade.latest })`).
+The box also answers About's update action, the event `view-shell:upgrade` (`UPGRADE_EVENT`):
+it shows the release, even a skipped one, and installs an installable one at once.
+
 The release of the program goes to `<repository>-release` (tools/mk_release.sh does it when that
 repository exists), with the SHA-256 table in the notes.

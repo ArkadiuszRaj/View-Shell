@@ -7,7 +7,9 @@
 // Upgrade fetches and installs it (the progress in the box), then "Start the new version"
 // opens the same files in it and closes this one. Without a package for this installation (a
 // checkout, a zip) only the link to the release. No React: one call in main.tsx; `headers`:
-// what every request of the page carries (SELforge: its X-Token).
+// what every request of the page carries (SELforge: its X-Token). Help › About's update action
+// (shell/About.tsx) sends the event "view-shell:upgrade": the box shows the release, even a
+// skipped one, and an installable one starts at once.
 
 interface State {
   version: string;
@@ -79,6 +81,9 @@ const CSS = `
 .upgrade-box .upgrade-err{color:var(--error,#ff8a80);margin-top:6px}
 `;
 
+/** the event of Help › About's update action (shell/About.tsx sends it) */
+export const UPGRADE_EVENT = "view-shell:upgrade";
+
 /** the box of the offer, for the application named `name` (FITS View) */
 // unsaved: the page has changes not saved (a Windows upgrade, fetched, runs its installer at once
 // and closes the window: not while they would be lost)
@@ -86,6 +91,8 @@ export function mountUpgrade(name: string, opts: { headers?: Record<string, stri
   let going = false;
   let st: State | null = null;
   let hidden = false;
+  /** asked for by Help › About: shown even when not offered (skipped, checks off) */
+  let asked = false;
   let busy = false;
   let error = "";
   const style = document.createElement("style");
@@ -116,7 +123,7 @@ export function mountUpgrade(name: string, opts: { headers?: Record<string, stri
   const render = () => {
     const s = st;
     const p = s?.progress;
-    const show = !!s?.latest && !hidden && (s.offer || (!!p && !p.error) || !!p?.ready || !!error);
+    const show = !!s?.latest && !hidden && (s.offer || asked || (!!p && !p.error) || !!p?.ready || !!error);
     box.hidden = !show;
     if (!show || !s?.latest) return;
     const t = L();
@@ -210,6 +217,17 @@ export function mountUpgrade(name: string, opts: { headers?: Record<string, stri
       render();
     }
   };
+
+  // Help › About: "update"
+  window.addEventListener(UPGRADE_EVENT, () => {
+    hidden = false;
+    asked = true;
+    void (async () => {
+      if (!st?.latest) await poll(6);
+      if (st?.installable && (!st.progress || st.progress.error)) await start();
+      else render();
+    })();
+  });
 
   // the language of the page may change (View › Language, where a program has it)
   new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });

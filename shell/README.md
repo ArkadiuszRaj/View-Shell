@@ -12,7 +12,7 @@
 > program**. Fixes and additions go here, and a program moves its submodule. A program's
 > additions wait in its own `shell-extra/` until they come here.
 
-**shell 2.2, 2026-11-24.**
+**shell 2.3, 2026-12-10.**
 
 The parts of the window every program of the family uses, by the interface manifest (chapter
 14). Start View uses them itself and is their first test. A program attaches View-Shell as a submodule,
@@ -56,6 +56,7 @@ zone (`.menubar-row .logo`, `.side-panel .my-thing`), never change what shell gi
 | `Status.tsx` | `StatusButton` (a choice of the status bar, its menu upwards: `choices`, or `entries` with heads, choices with a note and actions; `filter` with words, `?`, `*`; `open`/`onOpen` for a menu command), `matchWords`, `filterEntries`; `MenuButton` (a button with a menu downwards, for a panel's head) | 8, 10 |
 | `gestures.ts` | `usePointerGestures(el, handlers, opts)` (the element from a callback ref): two fingers pinch and move with any tool and stop what the first began, hold 500 ms, tap and double tap, the wheel, a drag, a swipe; the browser's `dblclick` after a finger's double tap stopped when there is an `onDoubleTap` (`keepDoubleClick` to keep it); `GestureCore` (the same without the page, tested) | 11 |
 | `Icons.tsx` | `Icon` (24 × 24, `currentColor`, SELtrace's set), `extraIcons` for a program's own | 6 |
+| `About.tsx` | `About`: Help › About, the same window in every program (`about/README.md`): logo, name, version, description, the license in two sentences with its text, the latest version on GitHub with the update action and what changed in it, what changed in this version; `.about-*` in `shell.css` | 5, 16 |
 | `store.ts` | `storage(prefix)`: `stored` / `store` in localStorage | 14 |
 | `shell.css` | `--hit` (32 px, 44 px for a coarse pointer), the menu bar, the menus, the tooltip, the rail and its marks, the panel, the manual, the toolbar, the palette, the status bar's choices (`--hit` high), the menu button; hover effects only under `(hover: hover)` | 3, 11 |
 
@@ -77,6 +78,10 @@ over the document, the fold into ☰, the keys stepping aside for an open menu a
 
 ## Changes
 
+- **shell 2.3, 2026-12-10** — `About.tsx` (Help › About of every program, from `GET /api/about`
+  of `about/server/about.ts`; its tests `About.test.ts`), the classes `.about-back`,
+  `.about-window`, `.about-*` in `shell.css`. What to take out of a program with it: its own
+  About window, its texts and styles; the command `help.about` stays and opens `<About>`.
 - **shell 2.2, 2026-11-24** — the panel's handle no longer covers the panel's own controls at
   its left edge (SELscope: the ☆ pins of SFR could not be clicked): 10 px across the edge for a
   mouse; for a finger the whole `--hit`, but over the document beside the panel (6 px over the

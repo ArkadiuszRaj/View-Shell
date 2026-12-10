@@ -1,0 +1,42 @@
+// tools/about.mjs: the changes of a version as Help › About and the release notes list them
+import { describe, expect, test } from "vitest";
+import { changeList, noEmail, shorten, trivial } from "./about.mjs";
+
+describe("the list of changes", () => {
+  test("the first clause of a subject", () => {
+    expect(shorten("The window on shell 2.2: the handle off the controls; the rest")).toBe("The window on shell 2.2: the handle off the controls");
+    expect(shorten("Short one")).toBe("Short one");
+  });
+
+  test("a long subject cut at a clause, about 100 characters at most", () => {
+    const s = shorten("No stale star fit, no blank pixel counted, the tables' scaling applied: the star of the profile fitted again from where the drag started on every plane");
+    expect(s).toBe("No stale star fit, no blank pixel counted, the tables' scaling applied");
+    const commas = shorten("one thing done here, " + "another thing done there, ".repeat(6) + "and the last");
+    expect(commas.length).toBeLessThanOrEqual(100);
+    expect(commas.endsWith(",")).toBe(false);
+    const words = shorten("word ".repeat(40));
+    expect(words.length).toBeLessThanOrEqual(100);
+    expect(words.endsWith("…")).toBe(true);
+  });
+
+  test("no bracket left open by the cut", () => {
+    const s = shorten("The manual as PDFs for every program of the family to read and print (the tool of View-Shell, its cover, its contents, its figures and bookmarks)");
+    expect(s).toBe("The manual as PDFs for every program of the family to read and print");
+  });
+
+  test("merges, bumps, typos, screenshots and CI left out", () => {
+    for (const s of ["Merge branch 'main'", "bump version", "Typo", "fix typo in README", "Screenshots of the manual", "CI: the submodule", "ci: cache", "1.6", "WIP"]) expect(trivial(s), s).toBe(true);
+    expect(trivial("Circles drawn as arcs")).toBe(false);
+    expect(trivial("Screenshot tool rewritten".replace("Screenshot", "The screenshot"))).toBe(false);
+  });
+
+  test("no e-mail address", () => {
+    expect(noEmail("Author a.b@example.org fixed it")).toBe("Author fixed it");
+    expect(shorten("Credits to Someone <someone@example.com>, thanks")).toBe("Credits to Someone, thanks");
+  });
+
+  test("the repeated once, at most 40", () => {
+    expect(changeList(["A thing", "a thing", "Merge pull request #1", "", "Another"])).toEqual(["A thing", "Another"]);
+    expect(changeList(Array.from({ length: 60 }, (_, i) => `change ${i}`))).toHaveLength(40);
+  });
+});
