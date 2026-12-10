@@ -382,6 +382,8 @@ def readable_share(pdf: Path, words) -> float | None:
                              capture_output=True, text=True, check=False).stdout
     except OSError:
         return None
+    # a word hyphenated at the end of a line ("re‐" / "moves") is read whole
+    out = re.sub(r"[\u2010\u00ad-]\s*\n\s*", "", out)
     return sum(1 for w in words if w in out) / max(1, len(words))
 
 
@@ -424,7 +426,9 @@ def main() -> int:
     rendered = HTML(string=document, base_url=str(root / "docs")).render()
     rendered.write_pdf(str(output))
     # The text must come back out of the file: a manual one cannot search is worth little.
-    words = sorted(set(re.findall(r"[^\W\d_]{7,}", re.sub(r"<[^>]+>", " ", document))))[::25]
+    # the words of the text, not of its style sheet ("position: absolute" is never printed)
+    text = re.sub(r"<[^>]+>", " ", re.sub(r"<style\b.*?</style>", " ", document, flags=re.S))
+    words = sorted(set(re.findall(r"[^\W\d_]{7,}", text)))[::25]
     share = readable_share(output, words)
     if share is not None and share < 0.9:
         print(f"{output}: only {share:.0%} of the sampled words can be read out of the PDF", file=sys.stderr)
