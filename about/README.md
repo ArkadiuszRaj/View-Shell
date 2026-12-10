@@ -65,6 +65,8 @@ const upgrade = registerUpgrade(app, { id, repo, version: version(), root: packa
 registerAbout(app, { version: version(), root: packageRoot(here), latest: upgrade.latest });
 ```
 
+One build serving two programs (Start View and SELstart): `name` gives the name shown.
+
 Without `upgrade/` (SELect): `registerAbout(app, { version, root, cache })` asks GitHub with
 the same `latestRelease`; Start View gives its own `latest` (its releases.ts).
 

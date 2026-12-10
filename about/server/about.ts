@@ -72,6 +72,8 @@ export interface AboutOptions {
   latest?: () => Promise<LatestRelease | undefined>;
   /** without `latest`: the cache folder, GitHub asked as upgrade/ asks (its upgrade-release.json) */
   cache?: string;
+  /** the name shown, when one build serves two programs (Start View and SELstart); default docs/about.json's */
+  name?: string;
   /** dist/about.json elsewhere */
   file?: string;
   /** how long the page waits for GitHub, ms (then it is shown without it) */
@@ -143,7 +145,7 @@ export function registerAbout(app: FastifyInstance, o: AboutOptions): void {
     }
     const lic = licenseFile(o.root, o.file);
     return {
-      name: meta.name,
+      name: o.name ?? meta.name,
       version,
       repo: meta.repo,
       licenseFile: !!lic,

@@ -17,7 +17,7 @@
 // e-mail address. Without git or tags: what git can say, never an error.
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, realpathSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -151,7 +151,7 @@ function main(argv) {
   console.log(`about: ${path.relative(root, path.join(dir, "about.json"))}, ${changes.items.length} changes since ${changes.since ?? "the start"}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     main(process.argv.slice(2));
   } catch (e) {
