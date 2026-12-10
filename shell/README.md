@@ -1,0 +1,154 @@
+# shell/ — the shared parts of the window
+
+> **PL.** Wspólny kod okna rodziny programów: katalog `shell/` repozytorium **View-Shell**
+> (razem z `upgrade/` i manifestem interfejsu, `docs/manifest-interfejsu.md`). Programy mają
+> View-Shell jako submoduł gita w `src/view-shell/` — **nie zmienia się go w programie**.
+> Poprawki i dodatki idą tutaj, a program przesuwa submoduł. Dodatki jednego programu, zanim
+> trafią tutaj, leżą w jego `shell-extra/`.
+>
+> **EN.** The shared code of the family's window: the `shell/` folder of the **View-Shell**
+> repository (with `upgrade/` and the interface manifest, `docs/manifest-interfejsu.md`).
+> Programs have View-Shell as a git submodule at `src/view-shell/` — **it is not changed in the
+> program**. Fixes and additions go here, and a program moves its submodule. A program's
+> additions wait in its own `shell-extra/` until they come here.
+
+**shell 2.2, 2026-11-24.**
+
+The parts of the window every program of the family uses, by the interface manifest (chapter
+14). Start View uses them itself and is their first test. A program attaches View-Shell as a submodule,
+imports `shell.css` once, and defines its colours (`--bg`, `--panel`, `--line`,
+`--text`, `--dim`, `--accent`, `--on-accent`; `--bar`, `--active`, `--danger` optional).
+
+## Attaching it to a program
+
+```sh
+git submodule add git@github.com:ArkadiuszRaj/View-Shell.git src/view-shell
+# later, a newer View-Shell:
+git -C src/view-shell pull && git add src/view-shell && git commit
+```
+
+The client imports `../view-shell/shell/…` (from `src/client/`); the server
+`../view-shell/upgrade/server/upgrade.js` (the server's `rootDir` is `src`). Then the program's
+tests; nothing in the submodule is edited from the program. What the program needed beyond
+shell/ stays in its `shell-extra/` and is proposed here. (SELscope, inside SafeEmbeddedLibrary,
+still carries a copy.)
+
+## The classes are shell's
+
+`shell.css` styles general names: `.menu`, `.menubar`, `.menubar-row`, `.doc-name`, `.toolbar`,
+`.tool`, `.tool-group`, `.seg`, `.more`, `.palette`, `.palette-group`, `.tip`, `.rail`, `.rail-tab`,
+`.side-panel`, `.panel-head`, `.panel-body`, `.help`, `.status-item`, `.status-choice`,
+`.menu-button`. The tests and the styles of every program stand on them, so they keep their
+names. The rule: **a program does not define these classes** for its own elements (its
+dialog's list is not `.menu`, its manual page is not `.help`); it may add to them only in its
+zone (`.menubar-row .logo`, `.side-panel .my-thing`), never change what shell gives them.
+
+## The parts
+
+| file | what | manifest |
+|------|------|----------|
+| `commands.ts` | `Command` (one definition per command: `shortcut`, `also` for more keys, `tip` for its menu item), `buildMenus`, `comboOf` (Shift with a letter under Ctrl/Alt, a digit and ` under Ctrl by place, the menus' names: ← → ↑ ↓ Space Esc), `keyLabel` (a key as the menus show it, a chord press by press: "Ctrl+K Ctrl+←"), `bindShortcuts(commands, { aside, inFields })` (capture phase; not over an open menu, a window (not a closed `<dialog>`) or `data-own-keys`, but a command's F key eaten there; from a field of text only Ctrl/Alt combinations and F keys, not the field's editing keys; a control's own plain keys left to it (`controlKeeps`: a slider's arrows, Home, End, PageUp/Down; a select's letters and arrows; Space of a check box or a radio); a greyed command's key eaten; a chord not pressed), `shortcutOf`, `keysAside`, `WINDOW_OPEN`, `isTextField`, `controlKeeps`, `passesField`, `isFKey`, `isChord`, `checkRegistry` (rule 1, `also` counted, a chord whole) | 4, 12 |
+| `MenuBar.tsx` | the menu bar: tap or click, mouse moves between open menus, arrows, Escape; submenus `position: fixed` beside their row; an item's `tip` and a greyed item's reason in the family's tooltip; folds into ☰ by measure (`nameRoom`, 160 px by default, kept for the document's name), its parts opening in place | 5 |
+| `Tip.tsx` | `useTip`, `TipButton`, `TipLink`, `TipSpan` (the caller's own handlers kept: `withTip`): the tooltip of a resting mouse and of a held finger (lifting does not press; any new touch puts it away); `holdTitles()` / `installHoldTitles()`: the `title` of any other element shown to a held finger | 11 |
+| `Rail.tsx` | `Rail` (tabs at the right edge, one panel; a tab's `mark` "2" / "!", `lower`, `group` with rules, `disabled` greyed by `aria-disabled` with its reason in the tooltip; `onOpen(id, { tab, shiftKey })`), `SidePanel` (head, handle, over the document below 900 px; a touch on the document puts it away, not one on the bars, menus, windows, `[data-keep-panel]`: `KEEP_PANEL`; `hidden` keeps it mounted) | 8 |
+| `Help.tsx` | `HelpPanel` (one `md`, or `docs` by file name with `doc`/`onDoc`: links between them; what it scrolls: the nearest box around it that scrolls, `scrollerOf`, or `scroller`), `HelpDocs` (the switch for the panel's head), `renderMarkdown` (nested lists, code in a list, an HTML `<img>`, GitHub's anchors with a second `-1`), `slug`, `plainSlug` (links written without the Polish letters find their heading); the section kept in view while the images above it load (5 s or the reader's move), `imageSize` to keep their room | 5, 8 |
+| `Toolbar.tsx` | `Toolbar` (one line, groups, » for what does not fit, the kept groups never), `ToolButton`, `Seg` (the segment of the mode), `ToolPalette` (the palette, upright; `tools`, or `groups` with a rule between them: `paletteGroups`), `toolOf` (a command as a button) | 6, 7 |
+| `Status.tsx` | `StatusButton` (a choice of the status bar, its menu upwards: `choices`, or `entries` with heads, choices with a note and actions; `filter` with words, `?`, `*`; `open`/`onOpen` for a menu command), `matchWords`, `filterEntries`; `MenuButton` (a button with a menu downwards, for a panel's head) | 8, 10 |
+| `gestures.ts` | `usePointerGestures(el, handlers, opts)` (the element from a callback ref): two fingers pinch and move with any tool and stop what the first began, hold 500 ms, tap and double tap, the wheel, a drag, a swipe; the browser's `dblclick` after a finger's double tap stopped when there is an `onDoubleTap` (`keepDoubleClick` to keep it); `GestureCore` (the same without the page, tested) | 11 |
+| `Icons.tsx` | `Icon` (24 × 24, `currentColor`, SELtrace's set), `extraIcons` for a program's own | 6 |
+| `store.ts` | `storage(prefix)`: `stored` / `store` in localStorage | 14 |
+| `shell.css` | `--hit` (32 px, 44 px for a coarse pointer), the menu bar, the menus, the tooltip, the rail and its marks, the panel, the manual, the toolbar, the palette, the status bar's choices (`--hit` high), the menu button; hover effects only under `(hover: hover)` | 3, 11 |
+
+Not here yet (taken from SELtrace when the first program needs them): the layers panel with
+its two tabs and colour sets (`Panels.tsx`, `appearance.ts`), the settings window with tabs
+(`Setup.tsx`), the row of a tool.
+
+## Tests
+
+`shell/*.test.ts` (vitest, run by the `npm test` of every program that has the submodule: its `src/**/*.test.ts`): the keys (Shift, places, names,
+aliases, chords, fields, the controls' own keys, greyed commands, an open menu or window and the
+F keys under it, rule 1), the Markdown (anchors, nested lists, `<img>`, links between documents),
+what scrolls the manual, the status filter, the palette's groups, the gestures (and the double
+click after a double tap). In Start View:
+`src/client/commands.test.ts`, `e2e/window.test.ts` (Chromium with a mouse and on a tablet:
+every submenu, 44 px targets, the held finger's tooltip on a button and a menu item, the panel
+over the document, the fold into ☰, the keys stepping aside for an open menu and an open
+`<dialog>`, not for a closed one).
+
+## Changes
+
+- **shell 2.2, 2026-11-24** — the panel's handle no longer covers the panel's own controls at
+  its left edge (SELscope: the ☆ pins of SFR could not be clicked): 10 px across the edge for a
+  mouse; for a finger the whole `--hit`, but over the document beside the panel (6 px over the
+  panel). CSS only.
+- **shell 2.1, 2026-11-24** — what the programs missed when they came to shell 2:
+  - keys over a control (Photo View, Part View, FITS View): `controlKeeps` — a slider
+    (`input[type=range]`) keeps its arrows, Home, End, PageUp, PageDown; a `select` those, Space,
+    Enter and its letters (it is no field of text any more: `isTextField` says no, its Delete
+    and Escape are the commands'); a check box or a radio Space. Their other plain keys, the
+    Ctrl/Alt combinations and the F keys go to the commands (after a click on "Grid", G toggles
+    the grid);
+  - F keys under a menu or a window (SELscope): while `aside`, a command's F key is eaten
+    (`shortcutOf` gives `run: false`), so F5 does not reload the page; other keys go on as before;
+  - `keysAside` (SELect): a closed `<dialog>`, even with `role="dialog"`, is no window
+    (`WINDOW_OPEN`);
+  - chords (SELforge): `keyLabel` writes each press ("Ctrl+K Ctrl+ArrowLeft" → "Ctrl+K Ctrl+←"),
+    so `keysOf`, the menus and `checkRegistry` take a chord whole ("Ctrl+K Ctrl+S" is not
+    "Ctrl+S"); `shortcutOf`/`bindShortcuts` do not press a chord (shell 2 took its last press for
+    a single key); `isChord`, `isFKey`;
+  - `ToolPalette` `groups` with a rule between them, `paletteGroups` (PDF View), `.palette-group`;
+  - `usePointerGestures` (PDF View): the browser's `dblclick` after a finger's or a pen's double
+    tap is stopped when there is an `onDoubleTap` (it had it already), a mouse's never;
+    `keepDoubleClick` to let it go on;
+  - `HelpPanel` (GED View): another document from its top and the jump to a section (again as
+    the images load) scroll the nearest box around the manual that scrolls (`scrollerOf`), not
+    `.panel-body` by name; `scroller` to name another.
+
+  What to take out of the programs with it:
+
+  - **Photo View** `App.tsx`: in `bindShortcuts`' `aside` the part for `input[type="range"]`
+    (`… || (… matches('input[type="range"]') && !passesField(comboOf(e)))`); `.dialog-back`
+    stays (its own windows), so `aside: (e) => keysAside(e) || !!document.querySelector(".dialog-back")`;
+    `comboOf`, `passesField` out of the import; the comment "to go into shell/commands.ts".
+  - **Part View** `App.tsx`: nothing has to go. `unfocus` after the colour set's `select` stays
+    if G is to toggle the grid right after a choice (a `select` keeps its letters); its comment
+    ("a select is one") now reads "a select keeps its letters".
+  - **PDF View** `styles.css`: the rules `.palette [data-command="tool.measure"]`,
+    `.palette [data-command="tool.pen"]` and their `::before`; `App.tsx`: `ToolPalette`
+    `groups={paletteGroups(TOOLS, (x) => x.group, (x) => …)}` instead of `tools`;
+    `CanvasView.tsx`: `TOUCH_CLICK_MS`, `touchAt` (the ref and `touchAt.current = performance.now()`
+    in `onPointerDown`) and the time test in `onDoubleClick` (it calls `doubleAt(e)` straight; its
+    comment "a finger's double tap is the gestures'" holds).
+  - **SELforge** `commands.ts`: `chordLabel` (shell's `keyLabel`) and `withChords` (`buildMenus`
+    alone, `App.tsx`); `commands.test.ts`: `single` (the registry with its chords to
+    `checkRegistry`), `withChords` in the menus' test.
+  - **SELscope** `App.tsx`: the `aside` of `bindShortcuts` and its comment (shell's default does
+    it; `inFields` stays); `comboOf`, `keysOf` out of the import.
+  - **GED View** `App.tsx`: `helpBox` and its effect (the scroll to the top), the `ref` on
+    `.help-body` (the box stays: it is what scrolls).
+  - **SELect** `App.tsx`: `{ aside: (e) => keysAside(e) && !passesField(comboOf(e)) }`, so
+    `bindShortcuts(() => ref.current)` (shell's default), `comboOf`, `keysAside`, `passesField`
+    out of the import; `commands.test.ts` the same `opts`. Under an open window Ctrl+S and the
+    like then step aside too, the F keys are eaten; to keep Ctrl+S there, the `aside` stays.
+- **shell 2, 2026-11-24** — what the eleven programs added in their `shell-extra/`, once:
+  - keys: `comboOf` keeps Shift with a letter under Ctrl or Alt (Ctrl+Shift+Z is not Ctrl+Z),
+    reads Ctrl+Shift+digit and Ctrl+` by place, names keys as the menus do (←, Space, Esc);
+    `keyLabel`; `Command.also`; `bindShortcuts` takes options (`aside`, `inFields`), steps
+    aside for an open menu, a window and `data-own-keys`, lets Ctrl/Alt combinations and F keys
+    through a field of text (check boxes and radios are no fields), eats a greyed command's key;
+  - `Command.tip` in the menu item's tooltip; `MenuBar` `nameRoom`; the fold measures the
+    menus' buttons, not the bar's scroll width (an open menu made it fold too soon);
+  - `Tip.tsx`: any touch puts a tooltip away (a quick tap after a hold left it for good),
+    `TipButton`/`TipLink` keep the caller's handlers, `TipSpan`, `holdTitles`;
+  - `Rail`: `mark`, `lower`, `group`, `onOpen(id, { tab, shiftKey })`, `aria-disabled` with a
+    reason; `SidePanel`: `KEEP_PANEL` and `[data-keep-panel]`, `hidden`;
+  - `StatusButton`: entries with heads and actions, a filter, `open`/`onOpen`; `MenuButton`;
+  - `Help.tsx`: anchors without the Polish letters, an HTML `<img>`, nested lists (an indented
+    first item lost the list) and code in them, `docs` with links between them, the section
+    kept in view while images load, `imageSize`;
+  - `gestures.ts` (`usePointerGestures`), `ToolPalette`;
+  - `shell.css`: `.status-choice` `--hit` high (44 px for a finger, was 40), the styles of the
+    new parts.
+- **shell 1, 2026-11-24** — the first: the registry of commands, the menu bar, the tooltip,
+  the rail and its panel, the Help panel, the toolbar, the status bar's choice, the icons,
+  `--hit`.

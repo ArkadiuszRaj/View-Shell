@@ -1,0 +1,40 @@
+# upgrade/ — a program updating itself
+
+> **PL.** Kod aktualizacji programów rodziny: katalog `upgrade/` repozytorium **View-Shell**,
+> submodułu każdego programu (`src/view-shell/`); **nie zmienia się go w programie**.
+>
+> **EN.** The family's self-update: the `upgrade/` folder of the **View-Shell** repository, a
+> submodule of every program (`src/view-shell/`); **it is not changed in the program**.
+
+What it does: at the start (and on demand) the program asks GitHub for its latest release —
+`<repository>-release` (public, no token needed), else the repository itself (a token: GITHUB_TOKEN,
+GH_TOKEN, `gh auth token`). A newer one is offered in a box at the bottom right (Upgrade, Later,
+Skip this version). Upgrade is always a click: the package for the way the program was installed
+(AppImage, .deb, Windows setup.exe, macOS tar.gz) is fetched, checked against the SHA-256 in the
+release notes, installed, and the new version started on the same files.
+
+## The files
+
+`server/upgrade.ts` (with its test) and `client/upgrade.ts`, used where they are:
+`src/view-shell/upgrade/server/upgrade.js` and `src/view-shell/upgrade/client/upgrade`.
+
+## Wiring it in (once per program)
+
+Server (after the other routes; `stop(then?)` closes the server and ends the process, `then`
+run in between):
+
+```ts
+import { packageRoot, registerUpgrade } from "../view-shell/upgrade/server/upgrade.js";
+registerUpgrade(app, { id: "cad-viewer", repo: "CAD-View", version: version(), root: packageRoot(here), cache: cacheHome(), stop });
+```
+
+Client (`main.tsx`, once; `headers`: what every request of the page carries; `unsaved`: true
+while the page has unsaved work, so Windows does not close it for the installer):
+
+```ts
+import { mountUpgrade } from "../view-shell/upgrade/client/upgrade";
+mountUpgrade("CAD View", { headers, unsaved: () => hasUnsaved() });
+```
+
+The release of the program goes to `<repository>-release` (tools/mk_release.sh does it when that
+repository exists), with the SHA-256 table in the notes.

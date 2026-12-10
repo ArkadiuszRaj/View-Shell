@@ -1,0 +1,584 @@
+/* Copyright (c) 2026 Arkadiusz Raj, hijax_pl
+   The zones of the window of the family (docs/manifest-interfejsu.md): the menu bar, its menus,
+   the rail, the panel, the tooltip. The program defines the colours (--bg, --panel, --line, --text,
+   --dim, --accent, --on-accent; --bar and --active have defaults here); --hit is the size of a
+   target: 32 px for a mouse, 44 px for a finger. Hover effects only where there is hover.
+   The classes here are shell's: a program does not define them for its own elements (README). */
+
+:root {
+  --hit: 32px;
+  --gap: 4px;
+}
+@media (pointer: coarse) {
+  :root {
+    --hit: 44px;
+    --gap: 8px;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- the menu bar: one line, never wrapping */
+.menubar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  min-height: calc(var(--hit) + 6px);
+  background: var(--bar, var(--panel));
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  flex: none;
+}
+.menubar-row .doc-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  color: var(--dim);
+}
+.menubar {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+}
+.menubar .top {
+  position: relative;
+}
+.menubar .top > button {
+  min-height: var(--hit);
+  min-width: var(--hit);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  padding: 0 10px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.menubar .top > button.on {
+  background: var(--active, rgba(127, 127, 127, 0.18));
+}
+.menubar.folded .fold {
+  font-size: 18px;
+}
+
+/* ---------- a menu: rows of --hit, a submenu fixed beside its row */
+.menu {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  min-width: 240px;
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+  z-index: 60;
+}
+.menu.top-menu {
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+}
+.menu.sub {
+  position: fixed;
+}
+.menu.sub.inline {
+  position: static;
+  box-shadow: none;
+  border: none;
+  border-left: 2px solid var(--line);
+  border-radius: 0;
+  margin-left: 14px;
+  padding: 0;
+  min-width: 0;
+}
+.menu li {
+  position: relative;
+}
+.menu li.sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--line);
+}
+.menu li.head {
+  padding: 6px 12px 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--dim);
+}
+.menu li > button {
+  width: 100%;
+  min-height: var(--hit);
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 2px 12px 2px 6px;
+  white-space: nowrap;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.menu li > button.disabled {
+  color: var(--dim);
+  cursor: default;
+}
+.menu .check {
+  text-align: center;
+}
+.menu .key {
+  color: var(--dim);
+  font-size: 12px;
+  padding-left: 18px;
+}
+.menu .reason {
+  display: block;
+  font-size: 11px;
+  color: var(--dim);
+  white-space: normal;
+}
+.menu li > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .menubar .top > button:hover {
+    background: var(--active, rgba(127, 127, 127, 0.18));
+  }
+  .menu li > button:hover:not(.disabled) {
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .menu li > button:hover:not(.disabled) .key {
+    color: inherit;
+  }
+}
+
+/* ---------- the tooltip (the mouse resting, a finger held) */
+.tip {
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 90;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: rgba(12, 14, 18, 0.94);
+  color: #e8ebef;
+  font-size: 12px;
+  font-weight: normal;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: left;
+  pointer-events: none;
+}
+.tip.up {
+  transform: translate(-50%, -100%);
+}
+/* the tooltip of a held finger on any titled element (holdTitles), over everything */
+.hold-tip {
+  z-index: 95;
+}
+
+/* ---------- the rail and its panel */
+.rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 4px 3px;
+  width: 74px;
+  background: var(--bar, var(--panel));
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+}
+.rail .spacer {
+  flex: 1;
+}
+.rail-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  min-height: calc(var(--hit) + 16px);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.rail-tab[aria-selected="true"] {
+  background: var(--active, rgba(127, 127, 127, 0.18));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rail-label {
+  max-width: 68px;
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-tab[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.rail-tab.lower {
+  border-color: var(--line);
+  border-style: dashed;
+}
+.rail-sep {
+  flex: none;
+  height: 1px;
+  margin: 2px 8px;
+  background: var(--line);
+}
+.rail-mark {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--dim);
+}
+.rail-mark.alert {
+  left: auto;
+  right: 6px;
+  color: var(--danger, #e5484d);
+}
+.rail-count {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-size: 9.5px;
+  line-height: 15px;
+}
+.side-panel {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-width: 80vw;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+/* the handle: a mouse gets 10 px across the edge; a finger the whole --hit, but over the
+   document beside the panel (only 6 px over the panel), so the panel's own controls at its
+   left edge stay reachable */
+.side-panel .handle {
+  position: absolute;
+  left: -5px;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  cursor: col-resize;
+  z-index: 4;
+  touch-action: none;
+}
+@media (pointer: coarse) {
+  .side-panel .handle {
+    left: calc(6px - var(--hit));
+    width: var(--hit);
+  }
+}
+.side-panel .handle::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+@media (hover: hover) {
+  .side-panel .handle:hover::after {
+    background: var(--accent);
+  }
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  min-height: calc(var(--hit) + 6px);
+  border-bottom: 1px solid var(--line);
+}
+.panel-head .spacer {
+  flex: 1;
+}
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+}
+/* a narrow window: the panel over the document, the rail stays */
+@media (max-width: 899px) {
+  .side-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 74px;
+    z-index: 40;
+    box-shadow: -8px 0 28px rgba(0, 0, 0, 0.3);
+  }
+}
+
+/* ---------- the manual */
+.help {
+  line-height: 1.5;
+}
+.help h2 {
+  font-size: 17px;
+  margin: 4px 0 8px;
+}
+.help h3 {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+.help h4 {
+  font-size: 13px;
+}
+.help ul {
+  list-style: disc;
+  padding-left: 18px;
+}
+.help ol {
+  padding-left: 20px;
+}
+.help li > ul,
+.help li > ol {
+  margin: 2px 0;
+}
+.help li > ul {
+  list-style: circle;
+}
+.help li > pre {
+  margin: 4px 0;
+}
+.help img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.help figure {
+  margin: 8px 0;
+}
+.help table {
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 6px 0;
+}
+.help th,
+.help td {
+  border-bottom: 1px solid var(--line);
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+.help pre {
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+/* ---------- the toolbar: one line, groups with a rule between them, » for what does not fit */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  min-height: calc(var(--hit) + 6px);
+  background: var(--bar, var(--panel));
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  flex: none;
+  min-width: 0;
+}
+.toolbar .spacer {
+  flex: 1;
+}
+.tool-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap);
+  padding-right: 6px;
+  margin-right: 2px;
+  border-right: 1px solid var(--line);
+  flex: none;
+}
+.tool-group:last-of-type {
+  border-right: none;
+}
+.bar-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap);
+  flex: none;
+}
+.more {
+  position: relative;
+}
+button.tool {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+button.tool.labelled {
+  display: inline-flex;
+  gap: 5px;
+  padding: 0 9px;
+}
+button.tool.on {
+  background: var(--active, rgba(127, 127, 127, 0.18));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+button.tool[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+.seg {
+  display: inline-flex;
+}
+.seg button.tool {
+  border-color: var(--line);
+  border-radius: 0;
+}
+.seg button.tool:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.seg button.tool:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.seg button.tool + button.tool {
+  margin-left: -1px;
+}
+.menu.right {
+  left: auto;
+  right: 0;
+}
+@media (hover: hover) {
+  button.tool:hover:not([aria-disabled="true"]) {
+    background: var(--active, rgba(127, 127, 127, 0.18));
+    border-color: var(--line);
+  }
+}
+
+/* ---------- the status bar's choices: a menu opening upwards */
+.status-item {
+  position: relative;
+}
+.status-choice {
+  min-height: var(--hit);
+  padding: 0 8px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.status-choice[aria-disabled="true"] {
+  cursor: default;
+}
+.status-choice .status-label {
+  color: var(--dim);
+}
+.status-choice .caret {
+  margin-left: 4px;
+  font-size: 10px;
+}
+.menu.up {
+  top: auto;
+  bottom: 100%;
+  max-height: 60vh;
+  overflow: auto;
+}
+@media (hover: hover) {
+  .status-choice:hover:not([aria-disabled="true"]) {
+    border-color: var(--line);
+  }
+}
+
+/* a choice's menu with a filter at its top (StatusButton `filter`) */
+.menu .status-filter {
+  padding: 4px 8px;
+  position: sticky;
+  top: -4px;
+  background: var(--panel);
+  z-index: 1;
+}
+.menu .status-filter input {
+  width: 100%;
+  min-height: var(--hit);
+  box-sizing: border-box;
+}
+
+/* ---------- a button with a menu downwards, in a panel's head (MenuButton) */
+.menu-button {
+  position: relative;
+  display: inline-flex;
+}
+
+/* ---------- the palette of tools: upright, at the left edge of the document (ToolPalette) */
+.palette {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 4px 3px;
+  background: var(--bar, var(--panel));
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+/* its groups (ToolPalette's `groups`): a rule between them, as between the toolbar's */
+.palette-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  flex: none;
+}
+.palette > * + .palette-group,
+.palette-group + * {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+  margin-top: 2px;
+}
