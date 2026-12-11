@@ -211,8 +211,10 @@ interface Asked {
   known?: Record<string, { etag: string; rel: Rel }>;
   /** the addresses without a release, and when */
   missing?: Record<string, number>;
-  /** GitHub's limit reached: nothing asked before this */
+  /** GitHub's limit without a token reached: nothing asked without one before this */
   pausedUntil?: number;
+  /** GitHub's limit of the token reached (5000 an hour): nothing asked with it before this */
+  pausedToken?: number;
 }
 
 /**
@@ -220,7 +222,12 @@ interface Asked {
  * only with a token (private: without one it is never seen); GitHub's answers kept in `file`
  * between runs (60 questions an hour per address without a token, shared by every program)
  */
-export async function latestRelease(repo: string, file?: string, f: typeof fetch = fetch): Promise<Rel | undefined> {
+export async function latestRelease(
+  repo: string,
+  file?: string,
+  f: typeof fetch = fetch,
+  tokenOf: () => Promise<string | undefined> = token,
+): Promise<Rel | undefined> {
   let kept: Asked = {};
   try {
     if (file) kept = JSON.parse(readFileSync(file, "utf8")) as Asked;
@@ -233,16 +240,28 @@ export async function latestRelease(repo: string, file?: string, f: typeof fetch
     if (!file) return;
     try {
       mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file + ".tmp", JSON.stringify({ known, missing, pausedUntil: kept.pausedUntil } satisfies Asked));
+      writeFileSync(file + ".tmp", JSON.stringify({ known, missing, pausedUntil: kept.pausedUntil, pausedToken: kept.pausedToken } satisfies Asked));
       renameSync(file + ".tmp", file);
     } catch {
       // only a cache
     }
   };
-  if ((kept.pausedUntil ?? 0) > Date.now()) throw new Error("GitHub: the limit of questions without a token, for now");
+  // the pause is per kind: the limit without a token (60 an hour per address) does not stop the
+  // questions asked with one (5000 an hour), nor the other way round
+  const anonPaused = (kept.pausedUntil ?? 0) > Date.now();
+  const tokenPaused = (kept.pausedToken ?? 0) > Date.now();
+  let paused = false;
   for (const where of [`${repo}-release`, repo]) {
-    const t = where === repo ? await token() : undefined;
-    if (where === repo && !t) break;
+    // <repo>-release without a token; while that limit lasts, with the token when there is one
+    let t: string | undefined;
+    if (where === repo || anonPaused) {
+      t = tokenPaused ? undefined : await tokenOf();
+      if (!t) {
+        paused ||= tokenPaused || (where !== repo && anonPaused);
+        if (where === repo) break;
+        continue;
+      }
+    }
     const url = `${API}/repos/${OWNER}/${where}/releases/latest`;
     if (Date.now() - (missing[url] ?? 0) < MISSING_MS) continue;
     const h = headers(t);
@@ -257,9 +276,11 @@ export async function latestRelease(repo: string, file?: string, f: typeof fetch
       continue;
     }
     if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") {
-      kept.pausedUntil = Number(r.headers.get("x-ratelimit-reset") ?? 0) * 1000 || Date.now() + 15 * 60000;
+      const until = Number(r.headers.get("x-ratelimit-reset") ?? 0) * 1000 || Date.now() + 15 * 60000;
+      if (t) kept.pausedToken = until;
+      else kept.pausedUntil = until;
       keep();
-      throw new Error("GitHub: the limit of questions without a token, for now");
+      throw new Error(t ? "GitHub: the limit of questions of the token, for now" : "GitHub: the limit of questions without a token, for now");
     }
     if (!r.ok) throw new Error(`GitHub: ${r.status} ${r.statusText}`);
     const j = (await r.json()) as { tag_name: string; html_url: string; body?: string; assets?: Asset[] };
@@ -270,6 +291,8 @@ export async function latestRelease(repo: string, file?: string, f: typeof fetch
     keep();
     return rel;
   }
+  // nothing found, but not everything could be asked: not "no release", only "not now"
+  if (paused) throw new Error("GitHub: the limit of questions without a token, for now");
   return undefined;
 }
 

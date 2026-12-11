@@ -8,7 +8,11 @@
 
 What it does: at the start (and on demand) the program asks GitHub for its latest release —
 `<repository>-release` (public, no token needed), else the repository itself (a token: GITHUB_TOKEN,
-GH_TOKEN, `gh auth token`). A newer one is offered in a box at the bottom right (Upgrade, Later,
+GH_TOKEN, `gh auth token`). GitHub's answers are kept with their ETag in
+`<cache>/upgrade-release.json`; when GitHub's limit is reached the pause is kept there per kind:
+the limit without a token (60 an hour per address, `pausedUntil`) does not stop the questions
+asked with a token (`<repository>-release` is then asked with it), nor the token's own limit
+(`pausedToken`) those without one. A newer one is offered in a box at the bottom right (Upgrade, Later,
 Skip this version). Upgrade is always a click: the package for the way the program was installed
 (AppImage, .deb, Windows setup.exe, macOS tar.gz) is fetched, checked against the SHA-256 in the
 release notes, installed, and the new version started on the same files.
