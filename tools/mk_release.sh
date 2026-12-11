@@ -53,9 +53,10 @@
 #   5. The tag pushed; `gh release create TAG` with the packages.
 #   6. In a repository of the releases: its README.md (the product part of README.md, the logo
 #      next to it, no links into the private sources but LICENSE; a section of the license when
-#      it names none), LICENSE (the family's freeware license, View-Shell LICENSE.txt), the
-#      logo and the other images README.md shows (screenshots: into img/ there), when they
-#      changed.
+#      it names none), LICENSE (the family's freeware license, View-Shell LICENSE.txt; the
+#      program's own LICENSE when docs/about.json names its own license, "license":
+#      "GPL-3.0-only", and then the section says that license), the logo and the other images
+#      README.md shows (screenshots: into img/ there), when they changed.
 #
 # The release is the GitHub Release: the packages live outside the git history, consumers
 # download one file (gh release download TAG -p '<file>'), Start View its AppImage or zip.
@@ -70,7 +71,7 @@ while [[ $# -gt 0 ]]; do
         --dry-run)    DRY_RUN=1; shift ;;
         --draft)      DRAFT=1; shift ;;
         --no-publish) PUBLISH=0; shift ;;
-        --help|-h)    sed -n '2,63p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --help|-h)    sed -n '2,64p' "${BASH_SOURCE[0]}"; exit 0 ;;
         -*)           echo "unknown flag: $1" >&2; exit 2 ;;
         *)            break ;;
     esac
@@ -273,7 +274,9 @@ say "published: $(gh release view "$TAG" -R "$PUB_REPO" --json url -q .url)"
 # docs/...), written there with the logo when they changed
 if [[ "$PUB_REPO" != "$REPO" && -f README.md ]]; then
     LOGO=$(grep -o -m1 '<img src="[^"]*"' README.md | sed 's/<img src="//; s/"$//' || true)
-    python3 - "$LOGO" README.md "$OUT/README.images" > "$OUT/README.release.md" <<'PYEOF2'
+    # a license of its own (docs/about.json "license": CAD View's GPL-3.0-only), else the family's freeware
+    OWN_LICENSE=$(node -e 'try { const l = require(process.argv[1]).license; if (typeof l === "string" && l.trim() && !/^freeware$/i.test(l.trim())) console.log(l.trim()); } catch {}' "$REPO_ROOT/docs/about.json")
+    OWN_LICENSE="$OWN_LICENSE" python3 - "$LOGO" README.md "$OUT/README.images" > "$OUT/README.release.md" <<'PYEOF2'
 import re, sys
 logo = sys.argv[1]
 s = open(sys.argv[2], encoding="utf-8").read()
@@ -292,9 +295,20 @@ s = re.sub(r"(!\[[^\]]*\]\()([^)\s]+)(\))", there, s)
 open(sys.argv[3], "w").write("".join(i + "\n" for i in dict.fromkeys(images)))
 s = re.sub(r"\n[^\n]*\(DEVELOPMENT\.md\)[^\n]*\n", "\n", s)
 s = re.sub(r"\[([^\]]+)\]\((?!https?://|LICENSE\))[^)]+\)", r"\1", s)
-# the license: the family's freeware, its text beside the README there (LICENSE)
+# the license: the family's freeware, or the program's own (OWN_LICENSE), its text beside the
+# README there (LICENSE)
+import os
+own = os.environ.get("OWN_LICENSE", "").strip()
 if "(LICENSE)" not in s:
-    s = s.rstrip("\n") + "\n\n## Licencja / License\n\nFreeware: free to use, also commercially, and to pass on unmodified; no warranty. Program bezpłatny, także do użytku komercyjnego; bez gwarancji. The full text: [LICENSE](LICENSE).\n"
+    if re.match(r"(?i)^GPL-3\.0(-only|-or-later|\+)?$", own):
+        text = ("Free software under the GNU GPL version 3: you may use, change and pass it on under its terms; no warranty. "
+                "Wolne oprogramowanie na licencji GNU GPL w wersji 3; bez gwarancji. The full text: [LICENSE](LICENSE).")
+    elif own:
+        text = f"{own}. The full text: [LICENSE](LICENSE)."
+    else:
+        text = ("Freeware: free to use, also commercially, and to pass on unmodified; no warranty. "
+                "Program bezpłatny, także do użytku komercyjnego; bez gwarancji. The full text: [LICENSE](LICENSE).")
+    s = s.rstrip("\n") + "\n\n## Licencja / License\n\n" + text + "\n"
 sys.stdout.write(s)
 PYEOF2
     put_file() { # repo path local message: written when it differs from what is there
@@ -316,10 +330,17 @@ PYEOF3
         gh api -X PUT "repos/$1/contents/$2" --input "$OUT/put.json" > /dev/null || return 1
         say "$PUB_REPO: $2 written"
     }
-    LICENSE_TEXT="$SHELL_DIR/LICENSE.txt"
-    [[ -f "$LICENSE_TEXT" ]] || LICENSE_TEXT=LICENSE
+    if [[ -n "$OWN_LICENSE" ]]; then
+        # the program's own license: its LICENSE, never the family's freeware text in its place
+        LICENSE_TEXT=LICENSE
+        LICENSE_MSG="LICENSE: ${OWN_LICENSE}"
+    else
+        LICENSE_TEXT="$SHELL_DIR/LICENSE.txt"
+        [[ -f "$LICENSE_TEXT" ]] || LICENSE_TEXT=LICENSE
+        LICENSE_MSG="LICENSE: the freeware license of the View programs"
+    fi
     if [[ -f "$LICENSE_TEXT" ]]; then
-        put_file "$PUB_REPO" LICENSE "$LICENSE_TEXT" "LICENSE: the freeware license of the View programs" ||
+        put_file "$PUB_REPO" LICENSE "$LICENSE_TEXT" "$LICENSE_MSG" ||
             say "WARNING: the LICENSE could not be written to $PUB_REPO (its rules?)"
     fi
     if [[ -n "$LOGO" && -f "$LOGO" ]]; then

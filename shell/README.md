@@ -12,7 +12,7 @@
 > program**. Fixes and additions go here, and a program moves its submodule. A program's
 > additions wait in its own `shell-extra/` until they come here.
 
-**shell 2.3, 2026-12-10.**
+**shell 2.4, 2026-12-11.**
 
 The parts of the window every program of the family uses, by the interface manifest (chapter
 14). Start View uses them itself and is their first test. A program attaches View-Shell as a submodule,
@@ -78,6 +78,9 @@ over the document, the fold into ☰, the keys stepping aside for an open menu a
 
 ## Changes
 
+- **shell 2.4, 2026-12-11** — `About.tsx`: a program of its own license (docs/about.json
+  `"license": "GPL-3.0-only"`, CAD View) has the GPL's two sentences instead of the freeware ones
+  (`licenseSentences`), and its own LICENSE is the text opened (`about/README.md`).
 - **shell 2.3, 2026-12-10** — `About.tsx` (Help › About of every program, from `GET /api/about`
   of `about/server/about.ts`; its tests `About.test.ts`), the classes `.about-back`,
   `.about-window`, `.about-*` in `shell.css`. What to take out of a program with it: its own

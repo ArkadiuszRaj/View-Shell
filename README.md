@@ -18,7 +18,7 @@
 | `about/`, `shell/About.tsx`, `tools/about.mjs` | Help › About: the program, its description and license, the latest version on GitHub, what changed (the program's `docs/about.json`, the changes written at build time) | `about/README.md` |
 | `docs/manifest-interfejsu.md` | the interface manifest of the family (Polish) | |
 | `tools/manual_pdf.py` | the program's manual (`docs/podrecznik.md`, `docs/manual.md`) as a PDF to read and print | below |
-| `LICENSE.txt` | the freeware license of every View program (English, then Polish); each program's `LICENSE` is a copy of it | below |
+| `LICENSE.txt` | the freeware license of every View program (English, then Polish); each program's `LICENSE` is a copy of it (CAD View: the GPL, its own) | below |
 | `tools/third_party.mjs` | THIRD-PARTY-NOTICES of a package: Node.js, the production node_modules, what the page bundles, with their licenses' texts | below |
 | `tools/mk_release.sh` | a release: the packages through the gate, the manual's PDFs, the notes with the SHA-256 table and the short list of changes, published on GitHub | below |
 
@@ -39,6 +39,13 @@ the packagers look for it at the root), its package.json says `"license": "SEE L
 LICENSE"` and `"private": true`, its debian/copyright a `License: freeware` block with the text.
 Help › About says it in two sentences, the same in every program. (View-Shell's own code is
 MIT: `LICENSE`.)
+
+A program that carries GPL code stays under the GPL (CAD View: LibreDWG and dxf-json, both
+GPL-3.0): its docs/about.json says `"license": "GPL-3.0-only"`, its `LICENSE` is the GPL's text,
+its package.json `"license": "GPL-3.0-only"`. Help › About then says the GPL's two sentences
+and opens that LICENSE, tools/about.mjs copies it into dist/ instead of the freeware text, and
+tools/mk_release.sh writes it, with a README that says so, into `<repository>-release`
+(`about/README.md`).
 
 The components of other authors a package carries are listed, with their licenses' texts, in
 its THIRD-PARTY-NOTICES, beside LICENSE (point 5 of the license; MIT, BSD and Apache want their

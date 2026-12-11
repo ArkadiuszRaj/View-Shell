@@ -9,8 +9,9 @@
 // otherwise: `latest` is what registerUpgrade returns; a program without upgrade/ gives its
 // `cache` and the same latestRelease answers from the same file. GET /api/about/license: the
 // license as text: dist/LICENSE.txt (View-Shell's LICENSE.txt, the family's freeware license,
-// copied by tools/about.mjs), else the LICENSE of the checkout. Its two sentences are the
-// window's own (shell/About.tsx), the same for every program. GET /api/about?github=0:
+// copied by tools/about.mjs; the program's own LICENSE when its docs/about.json names its own
+// license, "license": "GPL-3.0-only"), else the LICENSE of the checkout. Its two sentences are
+// the window's own (shell/About.tsx): the freeware ones for every program, the GPL's for CAD View. GET /api/about?github=0:
 // at once, without GitHub (the page shows the rest while it waits).
 //
 //   const upgrade = registerUpgrade(app, { id, repo, version, root, cache, stop });
@@ -34,6 +35,8 @@ export interface AboutMeta {
   name: string;
   /** its repository: FITS-View (the releases: FITS-View-release) */
   repo?: string;
+  /** the program's own license (SPDX: "GPL-3.0-only"), its text the program's LICENSE; absent: the family's freeware */
+  license?: string;
   pl?: AboutText;
   en?: AboutText;
   /** written at build time: the changes, and the version from git (as the packages have it) */
@@ -56,6 +59,8 @@ export interface AboutState {
   repo?: string;
   /** the text of the license can be fetched: /api/about/license */
   licenseFile: boolean;
+  /** the program's own license (docs/about.json), absent for the family's freeware */
+  license?: string;
   pl: AboutText;
   en: AboutText;
   changes: Changes;
@@ -116,11 +121,20 @@ export function readAbout(root: string, file?: string): AboutMeta {
   return { name: pkg.name ?? "?" };
 }
 
-const licenseFile = (root: string, file?: string) =>
-  [path.join(path.dirname(file ?? path.join(root, "dist", "about.json")), "LICENSE.txt"), path.join(root, "LICENSE")].find((f) => existsSync(f));
+/**
+ * the text of the license: the build's copy (dist/LICENSE.txt), else the checkout's LICENSE; with
+ * a license of its own (docs/about.json "license") the program's LICENSE first, so a stale
+ * freeware copy of an older build is never served for it
+ */
+const licenseFile = (root: string, file?: string, own?: boolean) => {
+  const built = path.join(path.dirname(file ?? path.join(root, "dist", "about.json")), "LICENSE.txt");
+  const checkout = path.join(root, "LICENSE");
+  return (own ? [checkout, built] : [built, checkout]).find((f) => existsSync(f));
+};
 
 export function registerAbout(app: FastifyInstance, o: AboutOptions): void {
   const meta = readAbout(o.root, o.file);
+  const own = !!meta.license && !/^freeware$/i.test(meta.license);
   // the build's (git describe, as the packages are named); a checkout's package.json says 0.1.0
   const version = meta.version ?? o.version;
   const latest =
@@ -143,12 +157,13 @@ export function registerAbout(app: FastifyInstance, o: AboutOptions): void {
       ]);
       clearTimeout(timer);
     }
-    const lic = licenseFile(o.root, o.file);
+    const lic = licenseFile(o.root, o.file, own);
     return {
       name: o.name ?? meta.name,
       version,
       repo: meta.repo,
       licenseFile: !!lic,
+      ...(own ? { license: meta.license } : {}),
       pl: meta.pl ?? {},
       en: meta.en ?? {},
       changes: meta.changes ?? { since: null, to: null, items: [] },
@@ -166,7 +181,7 @@ export function registerAbout(app: FastifyInstance, o: AboutOptions): void {
   });
 
   app.get("/api/about/license", async (_req, reply) => {
-    const lic = licenseFile(o.root, o.file);
+    const lic = licenseFile(o.root, o.file, own);
     if (!lic) return reply.code(404).send({ error: "no license file" });
     return reply.type("text/plain; charset=utf-8").send(readFileSync(lic, "utf8"));
   });

@@ -4,7 +4,8 @@
 //
 //   node src/view-shell/tools/about.mjs [ROOT] [--out DIR]   ROOT/docs/about.json with the
 //        changes of this version into DIR/about.json (default ROOT/dist), the family's license
-//        (View-Shell LICENSE.txt) beside it as DIR/LICENSE.txt, and the version from git as the
+//        (View-Shell LICENSE.txt) beside it as DIR/LICENSE.txt (the program's own LICENSE when
+//        docs/about.json names a license of its own: "license": "GPL-3.0-only"), and the version from git as the
 //        packages have it (a checkout's package.json says 0.1.0): a package has no git, so
 //        `npm run build` writes them
 //   node src/view-shell/tools/about.mjs [ROOT] --md [--tag TAG]   the same changes as a Markdown
@@ -119,6 +120,23 @@ export function gitVersion(root) {
   return v.replace(/-/g, "~");
 }
 
+/** the program has a license of its own (docs/about.json "license", not "freeware") */
+export function ownLicense(about) {
+  const id = typeof about?.license === "string" ? about.license.trim() : "";
+  return id && !/^freeware$/i.test(id) ? id : undefined;
+}
+
+/**
+ * the file that becomes dist/LICENSE.txt: the program's own LICENSE when it has its own license
+ * (never the freeware text in its place: none when it lacks one), else View-Shell's LICENSE.txt
+ * (the program's LICENSE when that is missing)
+ */
+export function licenseSource(root, about) {
+  const mine = path.join(root, "LICENSE");
+  if (ownLicense(about)) return existsSync(mine) ? mine : undefined;
+  return [path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "LICENSE.txt"), mine].find((f) => existsSync(f));
+}
+
 function main(argv) {
   const args = [...argv];
   const opt = (name) => {
@@ -143,8 +161,9 @@ function main(argv) {
   const about = JSON.parse(readFileSync(file, "utf8"));
   const dir = path.resolve(root, out ?? "dist");
   mkdirSync(dir, { recursive: true });
-  // the family's license (View-Shell LICENSE.txt; the program's LICENSE is a copy of it)
-  const license = [path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "LICENSE.txt"), path.join(root, "LICENSE")].find((f) => existsSync(f));
+  // the family's license (View-Shell LICENSE.txt; the program's LICENSE is a copy of it), or the
+  // program's own LICENSE when docs/about.json names its own license (CAD View: the GNU GPL)
+  const license = licenseSource(root, about);
   if (license) copyFileSync(license, path.join(dir, "LICENSE.txt"));
   const version = gitVersion(root);
   writeFileSync(path.join(dir, "about.json"), JSON.stringify({ ...about, ...(version ? { version } : {}), changes }, null, 2) + "\n");

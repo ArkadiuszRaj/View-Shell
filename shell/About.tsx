@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Arkadiusz Raj, hijax_pl
 // Help › About of every program of the family (docs/manifest-interfejsu.md, chapter 5): the
 // program (logo, name, version), what it is in a sentence or two, the license in two sentences
-// (the family's freeware license, View-Shell LICENSE.txt, the same for every program) with its
+// (the family's freeware license, View-Shell LICENSE.txt, the same for every program; a program
+// whose docs/about.json names its own, "license": "GPL-3.0-only", has its two sentences) with its
 // full text, the latest version on GitHub with the update action when it is newer (and
 // what changed in it), and what changed in this version: one request, GET /api/about
 // (about/server/about.ts), the program's docs/about.json and the changes written at build time
@@ -28,6 +29,8 @@ export interface AboutData {
   repo?: string;
   /** the text of the license can be fetched: /api/about/license */
   licenseFile: boolean;
+  /** the program's own license (SPDX, docs/about.json); absent: the family's freeware */
+  license?: string;
   pl: AboutText;
   en: AboutText;
   changes: { since: string | null; to: string | null; items: string[] };
@@ -48,6 +51,10 @@ export const ABOUT_TEXTS = {
     // the license of every program of the family (View-Shell LICENSE.txt), in two sentences
     licenseShort:
       "Freeware: program można bezpłatnie używać, także komercyjnie, i przekazywać dalej w niezmienionej postaci. Bez gwarancji; pełny tekst licencji w pliku LICENSE.",
+    // a program of its own license, docs/about.json "license": GPL-3.0-only / GPL-3.0-or-later
+    licenseGpl3:
+      "Wolne oprogramowanie na licencji GNU GPL w wersji 3: można go używać, zmieniać i rozpowszechniać na jej warunkach. Bez gwarancji; pełny tekst licencji w pliku LICENSE.",
+    licenseOther: (id: string) => `Licencja ${id}. Pełny tekst licencji w pliku LICENSE.`,
     licenseText: "Pełny tekst licencji (LICENSE)",
     licenseHide: "Ukryj tekst licencji",
     github: "Na GitHubie",
@@ -70,6 +77,9 @@ export const ABOUT_TEXTS = {
     close: "Close",
     license: "License",
     licenseShort: "Freeware: free to use, also commercially, and to pass on unmodified. No warranty; the full license text is in the LICENSE file.",
+    licenseGpl3:
+      "Free software under the GNU GPL version 3: you may use, change and pass it on under its terms. No warranty; the full license text is in the LICENSE file.",
+    licenseOther: (id: string) => `The ${id} license. The full license text is in the LICENSE file.`,
     licenseText: "The full text of the license (LICENSE)",
     licenseHide: "Hide the text of the license",
     github: "On GitHub",
@@ -99,6 +109,18 @@ export function aboutText(d: Pick<AboutData, "pl" | "en">, lang: AboutLang): Req
   const a = d[lang] ?? {};
   const b = d[lang === "pl" ? "en" : "pl"] ?? {};
   return { description: a.description ?? b.description ?? "" };
+}
+
+/**
+ * the license in two sentences: the family's freeware (no `license` in docs/about.json, or
+ * "freeware"), the GNU GPL 3 (GPL-3.0-only, GPL-3.0-or-later, GPL-3.0+), else its name
+ */
+export function licenseSentences(license: string | undefined, lang: AboutLang): string {
+  const t = ABOUT_TEXTS[lang];
+  const id = license?.trim() ?? "";
+  if (!id || /^freeware$/i.test(id)) return t.licenseShort;
+  if (/^GPL-3\.0(-only|-or-later|\+)?$/i.test(id)) return t.licenseGpl3;
+  return t.licenseOther(id);
 }
 
 /** where GitHub's latest stands against this one */
@@ -189,7 +211,7 @@ export function About(props: { onClose: () => void; logo?: ReactNode; lang?: str
           {text?.description && <p className="about-desc">{text.description}</p>}
           {data && (
             <div className="about-license">
-              <p>{t.licenseShort}</p>
+              <p>{licenseSentences(data.license, lang)}</p>
               {data?.licenseFile && (
                 <button className="about-link" aria-expanded={showLicense} onClick={toggleLicense}>
                   {showLicense ? t.licenseHide : t.licenseText}

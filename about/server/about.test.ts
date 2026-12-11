@@ -96,6 +96,25 @@ describe("Help › About, the server", () => {
     expect(s.latest?.newer).toBe(false);
   });
 
+  test("a license of its own: said, and the program's LICENSE served before a stale freeware copy", async () => {
+    const root = app({ ...META, license: "GPL-3.0-only" }, false);
+    writeFileSync(path.join(root, "LICENSE"), "GNU GENERAL PUBLIC LICENSE\n");
+    writeFileSync(path.join(root, "dist", "LICENSE.txt"), "View programs — freeware license\n");
+    const f = Fastify();
+    registerAbout(f, { version: "1.6", root, latest: async () => undefined });
+    const s = (await f.inject("/api/about")).json() as AboutState;
+    expect(s.license).toBe("GPL-3.0-only");
+    expect(s.licenseFile).toBe(true);
+    expect((await f.inject("/api/about/license")).body).toMatch(/^GNU GENERAL PUBLIC LICENSE/);
+    // the family's freeware: no license said, the build's copy served
+    const g = Fastify();
+    const free = app(META);
+    writeFileSync(path.join(free, "dist", "LICENSE.txt"), "built copy\n");
+    registerAbout(g, { version: "1.6", root: free, latest: async () => undefined });
+    expect(((await g.inject("/api/about")).json() as AboutState).license).toBeUndefined();
+    expect((await g.inject("/api/about/license")).body).toBe("built copy\n");
+  });
+
   test("nothing at all: the name of package.json", () => {
     expect(readAbout(app(null)).name).toBe("demo-app");
   });

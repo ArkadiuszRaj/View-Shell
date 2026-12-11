@@ -1,6 +1,9 @@
 // tools/about.mjs: the changes of a version as Help › About and the release notes list them
+import { mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { changeList, noEmail, shorten, trivial } from "./about.mjs";
+import { changeList, licenseSource, noEmail, ownLicense, shorten, trivial } from "./about.mjs";
 
 describe("the list of changes", () => {
   test("the first clause of a subject", () => {
@@ -38,5 +41,25 @@ describe("the list of changes", () => {
   test("the repeated once, at most 40", () => {
     expect(changeList(["A thing", "a thing", "Merge pull request #1", "", "Another"])).toEqual(["A thing", "Another"]);
     expect(changeList(Array.from({ length: 60 }, (_, i) => `change ${i}`))).toHaveLength(40);
+  });
+});
+
+describe("the license beside about.json", () => {
+  const root = () => mkdtempSync(path.join(os.tmpdir(), "about-lic-"));
+
+  test("the family's freeware: View-Shell's LICENSE.txt", () => {
+    expect(ownLicense({})).toBeUndefined();
+    expect(ownLicense({ license: "freeware" })).toBeUndefined();
+    const r = root();
+    writeFileSync(path.join(r, "LICENSE"), "mine");
+    expect(licenseSource(r, {})).toBe(path.resolve(__dirname, "..", "LICENSE.txt"));
+  });
+
+  test("a license of its own: the program's LICENSE, never the freeware text in its place", () => {
+    expect(ownLicense({ license: "GPL-3.0-only" })).toBe("GPL-3.0-only");
+    const r = root();
+    expect(licenseSource(r, { license: "GPL-3.0-only" })).toBeUndefined();
+    writeFileSync(path.join(r, "LICENSE"), "GNU GENERAL PUBLIC LICENSE");
+    expect(licenseSource(r, { license: "GPL-3.0-only" })).toBe(path.join(r, "LICENSE"));
   });
 });

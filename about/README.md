@@ -14,7 +14,8 @@ The window shows, in Polish or English (the page's language):
 - the program: its logo (the program's own, a prop), name and version;
 - what it is, in one or two sentences;
 - its license in two sentences, the same for every program (the family's freeware license,
-  `LICENSE.txt` of View-Shell), with its full text (opened in the window);
+  `LICENSE.txt` of View-Shell; a program of its own license, docs/about.json `license`, has
+  that license's), with its full text (opened in the window);
 - the latest version on GitHub (`<repository>-release`, asked the way `upgrade/` asks: the same
   `latestRelease`, the same ETag cache `<cache>/upgrade-release.json`), and when it is newer
   the program's update action and what changed in it (the "Zmiany / Changes" list of its
@@ -35,16 +36,37 @@ It closes as the manifest's windows do (chapter 16): ✕, Escape, a click beside
 }
 ```
 
-`description`: one or two sentences. The license is not the program's to say: every program
-has the family's freeware license (its two sentences are the window's, its text View-Shell's
-`LICENSE.txt`). No e-mail address anywhere in it.
+`description`: one or two sentences. No e-mail address anywhere in it.
+
+The license is the family's freeware for every program (its two sentences are the window's,
+its text View-Shell's `LICENSE.txt`), unless docs/about.json names one of its own:
+
+```json
+{ "name": "CAD View", "repo": "CAD-View", "license": "GPL-3.0-only", "pl": { … }, "en": { … } }
+```
+
+`license` (SPDX; optional, `"freeware"` is the same as none) is for a program that carries
+GPL code and so stays under the GPL (CAD View: LibreDWG, dxf-json). Then:
+
+- the window says the GPL's two sentences (`GPL-3.0-only`, `GPL-3.0-or-later`, `GPL-3.0+`):
+  *Free software under the GNU GPL version 3: you may use, change and pass it on under its
+  terms. No warranty; the full license text is in the LICENSE file.* / *Wolne oprogramowanie na
+  licencji GNU GPL w wersji 3: …*; another id by its name;
+- the license's text is the program's own `LICENSE` (GET /api/about/license serves it before
+  any copy; `tools/about.mjs` copies it, not View-Shell's LICENSE.txt, into dist/LICENSE.txt);
+- `tools/mk_release.sh` writes the program's `LICENSE`, not the freeware one, into
+  `<repository>-release`, and the README there says that license;
+- THIRD-PARTY-NOTICES is written as for every program.
+
+The program's `LICENSE`, package.json `"license"` and debian/copyright then say that license, not
+freeware.
 
 ## The changes, at build time
 
 A package has no git, so the program's `npm run build` ends with
 
 ```sh
-node src/view-shell/tools/about.mjs          # docs/about.json + the changes -> dist/about.json, View-Shell LICENSE.txt -> dist/LICENSE.txt
+node src/view-shell/tools/about.mjs          # docs/about.json + the changes -> dist/about.json, View-Shell LICENSE.txt (or the program's own LICENSE) -> dist/LICENSE.txt
 node src/view-shell/tools/about.mjs . --md   # the changes as a Markdown list (tools/mk_release.sh)
 ```
 
@@ -86,12 +108,13 @@ diagnostics, the versions of its libraries).
 
 ## Endpoints
 
-- `GET /api/about` — `AboutState`: `name`, `version`, `repo`, `licenseFile`, `pl`, `en`
+- `GET /api/about` — `AboutState`: `name`, `version`, `repo`, `licenseFile`, `license` (only a
+  license of its own), `pl`, `en`
   (`description`), `changes` (`since`, `to`, `items`), `latest` (`tag`,
   `version`, `url`, `newer`, `installable`, `changes`) when GitHub answered within 5 s;
   `?github=0` at once without it (the window shows the rest while it waits).
 - `GET /api/about/license` — the license as text (dist/LICENSE.txt, else the checkout's LICENSE;
-  404 without one).
+  with a license of its own the checkout's LICENSE first; 404 without one).
 
 Tests: `about/server/about.test.ts`, `shell/About.test.ts`, `tools/about.test.ts` (run by every
 program's vitest).

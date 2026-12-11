@@ -1,6 +1,6 @@
 // shell/About.tsx: the language, the texts, where GitHub's version stands
 import { describe, expect, test } from "vitest";
-import { ABOUT_TEXTS, aboutLang, aboutText, githubState } from "./About";
+import { ABOUT_TEXTS, aboutLang, aboutText, githubState, licenseSentences } from "./About";
 
 describe("Help › About", () => {
   test("the language given, else English", () => {
@@ -19,6 +19,20 @@ describe("Help › About", () => {
   test("the license in two sentences, the family's freeware", () => {
     for (const l of ["pl", "en"] as const) expect(ABOUT_TEXTS[l].licenseShort.split(/(?<=\.)\s/)).toHaveLength(2);
     expect(ABOUT_TEXTS.en.licenseShort).toMatch(/^Freeware/);
+  });
+
+  test("a license of its own: the GNU GPL 3 in two sentences, another by its name", () => {
+    expect(licenseSentences(undefined, "en")).toBe(ABOUT_TEXTS.en.licenseShort);
+    expect(licenseSentences("freeware", "pl")).toBe(ABOUT_TEXTS.pl.licenseShort);
+    for (const id of ["GPL-3.0-only", "GPL-3.0-or-later", "GPL-3.0+"])
+      for (const l of ["pl", "en"] as const) {
+        const s = licenseSentences(id, l);
+        expect(s, id).toBe(ABOUT_TEXTS[l].licenseGpl3);
+        expect(s.split(/(?<=\.)\s/)).toHaveLength(2);
+      }
+    expect(licenseSentences("GPL-3.0-only", "en")).toMatch(/^Free software under the GNU GPL version 3/);
+    expect(licenseSentences("GPL-3.0-only", "pl")).toMatch(/^Wolne oprogramowanie na licencji GNU GPL w wersji 3/);
+    expect(licenseSentences("MPL-2.0", "en")).toMatch(/^The MPL-2.0 license\./);
   });
 
   test("GitHub's version against this one", () => {
