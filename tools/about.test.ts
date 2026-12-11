@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { changeList, licenseSource, noEmail, ownLicense, shorten, trivial } from "./about.mjs";
+import { changeList, licenseSource, noEmail, onlySubmodule, ownLicense, shorten, trivial } from "./about.mjs";
 
 describe("the list of changes", () => {
   test("the first clause of a subject", () => {
@@ -31,6 +31,17 @@ describe("the list of changes", () => {
     for (const s of ["Merge branch 'main'", "bump version", "Typo", "fix typo in README", "Screenshots of the manual", "CI: the submodule", "ci: cache", "1.6", "WIP"]) expect(trivial(s), s).toBe(true);
     expect(trivial("Circles drawn as arcs")).toBe(false);
     expect(trivial("Screenshot tool rewritten".replace("Screenshot", "The screenshot"))).toBe(false);
+  });
+
+  test("the moves of the submodule left out, the rest kept", () => {
+    expect(trivial("View-Shell moved to 6d34ba4: the manual's PDF check samples the words")).toBe(true);
+    expect(trivial("src/view-shell moved to 8fd1e1e")).toBe(true);
+    expect(trivial("Help › About from View-Shell (src/view-shell moved to it): the shared window")).toBe(false);
+    expect(changeList(["View-Shell moved to 6d34ba4: x", "Circles drawn as arcs"])).toEqual(["Circles drawn as arcs"]);
+    expect(onlySubmodule(["src/view-shell"])).toBe(true);
+    expect(onlySubmodule(["src/view-shell", ""])).toBe(true);
+    expect(onlySubmodule(["src/view-shell", "package.json"])).toBe(false);
+    expect(onlySubmodule([])).toBe(false);
   });
 
   test("no e-mail address", () => {

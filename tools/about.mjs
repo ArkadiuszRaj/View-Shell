@@ -14,8 +14,9 @@
 // The changes: the subjects of the commits from the previous tag. At a tag v1.7 (a release:
 // mk_release.sh tags before it builds) those of v1.6..v1.7; elsewhere those since the last tag
 // (a build between releases). Each shortened to its first clause (about 100 characters at most),
-// without merges and trivial commits (a bump, a typo, screenshots, CI only) and without any
-// e-mail address. Without git or tags: what git can say, never an error.
+// without merges and trivial commits (a bump, a typo, screenshots, CI only), without the commits
+// that only move the submodule (a subject "View-Shell moved to …", "src/view-shell moved …", or
+// src/view-shell the only file touched) and without any e-mail address. Without git or tags: what git can say, never an error.
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, realpathSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,9 +32,19 @@ const EMAIL = /<?[\w.+-]+@[\w-]+(\.[\w-]+)+>?/g;
 /** a commit not worth listing: a merge, a bump, a typo, screenshots, CI only, work in progress */
 const TRIVIAL = /^(merge\b|bump\b|typos?\b|fix(es)? typos?\b|literówk|screenshots?\b|zrzuty\b|ci\b|ci:|\[ci\]|wip\b|release v?\d|v?\d+(\.\d+)+$)/i;
 
-/** a subject not worth listing */
+/** a commit that only moves the submodule of View-Shell: internal, not a change of the program */
+const SUBMODULE = /^(view-shell moved to\b|src\/view-shell moved\b)/i;
+
+/** a subject not worth listing (a submodule move too) */
 export function trivial(subject) {
-  return TRIVIAL.test(subject.trim());
+  const s = subject.trim();
+  return TRIVIAL.test(s) || SUBMODULE.test(s);
+}
+
+/** the files of a commit are only the submodule src/view-shell */
+export function onlySubmodule(files) {
+  const f = files.filter((x) => x.trim());
+  return f.length > 0 && f.every((x) => x.trim() === "src/view-shell");
 }
 
 /** no e-mail address in what is shown or published */
@@ -101,8 +112,16 @@ export function gitChanges(root, tag) {
   const to = at || undefined;
   const since = to ? git(root, "describe", ...match, `${to}^`) : git(root, "describe", ...match, "HEAD");
   const end = to ?? "HEAD";
-  const log = git(root, "log", "--no-merges", "--format=%s", since ? `${since}..${end}` : end, "-n", "200");
-  return { since: since || null, to: to ?? null, items: changeList(log ? log.split("\n") : []) };
+  // each commit with the files it touched: one that only moved src/view-shell is left out
+  const log = git(root, "log", "--no-merges", "--name-only", "--format=%x1e%s", since ? `${since}..${end}` : end, "-n", "200");
+  const subjects = (log ?? "")
+    .split("\x1e")
+    .filter((c) => c.trim())
+    .map((c) => {
+      const [subject = "", ...files] = c.split("\n");
+      return onlySubmodule(files) ? "" : subject;
+    });
+  return { since: since || null, to: to ?? null, items: changeList(subjects) };
 }
 
 /**

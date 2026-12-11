@@ -9,3 +9,4 @@ export function gitChanges(root: string, tag?: string): { since: string | null; 
 export function gitVersion(root: string): string | undefined;
 export function ownLicense(about: { license?: unknown } | null | undefined): string | undefined;
 export function licenseSource(root: string, about: { license?: unknown } | null | undefined): string | undefined;
+export function onlySubmodule(files: string[]): boolean;
