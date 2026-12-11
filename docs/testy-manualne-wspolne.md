@@ -5,7 +5,7 @@ View, Part View, Photo View, CIQ View, FITS View, GED View, MORSE Editor, SELfor
 View, CAM View, Signal View, Build View, Flow View, PC View): instalacja, start i koniec pracy,
 ochrona adresu, aktualizacja, Pomoc › O programie, okno według manifestu, motyw i język, pomoc,
 dotyk i zerwane połączenie. Kod tego jest w View-Shell (`shell/`, `upgrade/`, `about/`) albo
-w każdym programie tak samo (`src/server/index.ts`, `siteGuard.ts`, `packaging/`). Plany
+w każdym programie tak samo (`src/server/index.ts`, View-Shell `server/siteGuard.ts`, `packaging/`). Plany
 programów (`docs/testy-manualne.md` w ich repozytoriach) odsyłają tutaj po identyfikatorach
 `TM-WSP-…` i nie powtarzają tych przypadków; przechodzi się je dla każdego programu osobno.
 
@@ -492,4 +492,4 @@ z kolumny TM.
 | W-04 | Brak wspólnego komunikatu „usługa nie działa” po zerwaniu połączenia: strona trzyma `EventSource("/api/alive")`, ale nie reaguje na jego błąd | po awarii albo zabiciu procesu strona wygląda na działającą, polecenia giną po cichu | FITS View `src/client/App.tsx` (`new EventSource("/api/alive")` bez obsługi błędu); jest w Start View (`src/client/i18n.ts`, `lost`) i SELforge (`src/client/LinkBanner.tsx`); w `shell/` brak takiej części | TM-WSP-ERR-01 |
 | W-05 | Ochrona API niejednolita: Start View, CAN View, CAM View, Flow View (`?k=`) i SELforge (`?t=`) wymagają klucza, pozostałe programy tylko sprawdzają Host, Origin i Sec-Fetch-Site | na komputerze wielu użytkowników inny użytkownik może wołać API programu na 127.0.0.1 (pliki z wiersza poleceń, aktualizacja) | `src/server/siteGuard.ts` programów („a client that is not a browser … what a program of this computer could do anyway”); `View-Launcher/src/server/guard.ts` uzasadnia klucz właśnie tym | TM-WSP-SEC-01 |
 | W-06 | Brak klawisza przejścia do paska menu (F10); do menu dochodzi się tylko Tab | praca samą klawiaturą (manifest zakazuje akceleratorów Alt, innego wejścia nie podaje) | `shell/MenuBar.tsx` (`onKey` działa tylko przy otwartym menu) | TM-WSP-WIN-03 |
-| W-07 | `siteGuard.ts` i `awake.ts` są kopią w każdym programie („the same file in every viewer”), nie częścią View-Shell | poprawka ochrony albo końca pracy musi trafić do kilkunastu repozytoriów; przypadki SEC-01 i START-03 mogą dać różne wyniki w różnych programach | nagłówki `src/server/siteGuard.ts` i `src/server/awake.ts` FITS View | TM-WSP-SEC-01, TM-WSP-START-03 |
+| W-07 | ~~`siteGuard.ts` i `awake.ts` są kopią w każdym programie, nie częścią View-Shell~~ **Poprawione:** są w View-Shell `server/` (wersja SELect, z trasą `/*`), programy importują je z `src/view-shell/server/` | poprawka ochrony albo końca pracy trafia teraz do jednego repozytorium | `server/siteGuard.ts`, `server/awake.ts` | TM-WSP-SEC-01, TM-WSP-START-03 |

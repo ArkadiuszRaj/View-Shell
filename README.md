@@ -16,6 +16,7 @@
 | `shell/` | the parts of the window: menu bar, toolbar and palette, rail and panels, status bar, tooltips, gestures, the manual (React) | `shell/README.md` |
 | `upgrade/` | a newer release of the program offered, fetched, checked against its SHA-256 and installed the way the program was installed (fastify server + a box on the page) | `upgrade/README.md` |
 | `about/`, `shell/About.tsx`, `tools/about.mjs` | Help › About: the program, its description and license, the latest version on GitHub, what changed (the program's `docs/about.json`, the changes written at build time) | `about/README.md` |
+| `server/` | the server's shared guards: `siteGuard.ts` (the API only to the program's own page: Host, Origin, Sec-Fetch-Site) and `awake.ts` (the end of the server once no page is open, counted while the computer is awake) | the files' heads |
 | `docs/manifest-interfejsu.md` | the interface manifest of the family (Polish) | |
 | `tools/manual_pdf.py` | the program's manual (`docs/podrecznik.md`, `docs/manual.md`) as a PDF to read and print | below |
 | `LICENSE.txt` | the freeware license of every View program (English, then Polish); each program's `LICENSE` is a copy of it (CAD View: the GPL, its own) | below |
@@ -30,7 +31,7 @@ git submodule update --init          # after a clone of the program
 git -C src/view-shell pull && git add src/view-shell   # a newer View-Shell
 ```
 
-The tests (`shell/*.test.ts`, `upgrade/server/*.test.ts`, `about/server/*.test.ts`, `tools/*.test.ts`) run with the tests of every program
+The tests (`shell/*.test.ts`, `upgrade/server/*.test.ts`, `about/server/*.test.ts`, `server/*.test.ts`, `tools/*.test.ts`) run with the tests of every program
 that has the submodule (its vitest takes `src/**/*.test.ts`).
 
 ## Licenses
