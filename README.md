@@ -21,6 +21,8 @@
 | `LICENSE.txt` | the freeware license of every View program (English, then Polish); each program's `LICENSE` is a copy of it (CAD View: the GPL, its own) | below |
 | `tools/third_party.mjs` | THIRD-PARTY-NOTICES of a package: Node.js, the production node_modules, what the page bundles, with their licenses' texts | below |
 | `tools/mk_release.sh` | a release: the packages through the gate, the manual's PDFs, the notes with the SHA-256 table and the short list of changes, published on GitHub | below |
+| `docs/testy-manualne-wspolne.md` | the family's manual test plan (Polish): install, start and end, the address guard, update, About, the window, theme and language, help, touch, a lost server; cases `TM-WSP-…` the programs' own plans refer to | below |
+| `tools/tm/` | manual tests driven by an agent on Linux: the program on Xvfb, Chromium by Playwright (`stg.py`), the tester's brief (`BRIEF.md`) | `tools/tm/README.md` |
 
 ```sh
 git submodule add git@github.com:ArkadiuszRaj/View-Shell.git src/view-shell
@@ -80,6 +82,20 @@ published in `<repository>-release` when it exists, its README and images writte
 # the release: View-Shell's tools/mk_release.sh (the submodule src/view-shell)
 cd "$(dirname "$0")/.." && exec src/view-shell/tools/mk_release.sh "$@"
 ```
+
+## Manual tests
+
+The family's manual test plan is `docs/testy-manualne-wspolne.md` (Polish): what every program
+shares, as cases `TM-WSP-INS-…` to `TM-WSP-ERR-01`, each marked **Wykonanie:** agent (Linux,
+`tools/tm`) or człowiek (Windows, macOS, a real touch screen, a package installed, hardware). A
+program's `docs/testy-manualne.md` refers to them and holds only its own cases.
+
+`tools/tm/` lets an agent go through them: `stg.py` starts the program's package with
+`--no-open --port N` (or what its `docs/about.json` block `"tm"` says), reads its address from
+`listening on …`, opens Chromium on the Xvfb screen `:99` and gives the Playwright page,
+screenshots and the page's errors; `BRIEF.md` is the tester's brief (input, output in
+`wyniki.md` / `bledy.md`, the rules). One program and one Chromium at a time on a machine; kill
+only by PID. Details: `tools/tm/README.md`.
 
 ## The manual as a PDF
 
