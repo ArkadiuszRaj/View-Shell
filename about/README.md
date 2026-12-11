@@ -73,7 +73,9 @@ node src/view-shell/tools/about.mjs . --md   # the changes as a Markdown list (t
 The range: at a tag v1.7 (a release: mk_release.sh tags before it builds) v1.6..v1.7; elsewhere
 the last tag..HEAD. Each subject is cut to its first clause (up to the first `;`, then at a `:`,
 ` — `, ` (` or `, ` within about 100 characters); merges and trivial commits (a bump, a typo,
-screenshots, CI only) are left out, and any e-mail address. The version of the build (as
+screenshots, CI only) are left out, the commits that only move the submodule (a subject
+"View-Shell moved to …" or "src/view-shell moved …", or src/view-shell the only file touched),
+and any e-mail address. The version of the build (as
 `git describe` names the packages: `1.7`, `1.7+3.gabc1234`) is written with them: a checkout's
 package.json says 0.1.0.
 
