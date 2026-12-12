@@ -26,6 +26,7 @@
 | `tools/third_party.mjs` | THIRD-PARTY-NOTICES of a package: Node.js, the production node_modules, what the page bundles, with their licenses' texts | below |
 | `tools/mk_release.sh` | a release: the packages through the gate, the manual's PDFs, the notes with the SHA-256 table and the short list of changes, published on GitHub | below |
 | `docs/testy-manualne-wspolne.md` | the family's manual test plan (Polish): install, start and end, the address guard, update, About, the window, theme and language, help, touch, a lost server; cases `TM-WSP-…` the programs' own plans refer to | below |
+| `tools/chromium.mjs` | the Chromium of a program's browser tests (`e2e/harness.ts`): `VIEW_CHROMIUM`, the program's own variable, else Playwright's own, else the newest installed | below |
 | `tools/tm/` | manual tests driven by an agent on Linux: the program on Xvfb, Chromium by Playwright (`stg.py`), the tester's brief (`BRIEF.md`) | `tools/tm/README.md` |
 
 ```sh
@@ -86,6 +87,26 @@ published in `<repository>-release` when it exists, its README and images writte
 # the release: View-Shell's tools/mk_release.sh (the submodule src/view-shell)
 cd "$(dirname "$0")/.." && exec src/view-shell/tools/mk_release.sh "$@"
 ```
+
+## The browser of the browser tests
+
+```ts
+import { chromiumPath } from "../src/view-shell/tools/chromium.mjs";
+chromium.launch({ executablePath: chromiumPath(["FITS_VIEW_CHROMIUM"]) });   // e2e/harness.ts
+```
+
+`chromiumPath(appVars?: string[]): string | undefined`, one way for every program's
+`npx tsx --test e2e/*.test.ts` to find Chromium. In this order: `VIEW_CHROMIUM` (the family's
+variable, for every program), the program's own variables given (`FITS_VIEW_CHROMIUM`, …, as
+its harness honoured them), `START_VIEW_CHROMIUM` and `CHROME`; else `undefined` when the
+browsers the program's playwright-core expects (its Chromium and headless shell revision) are
+installed, so Playwright decides; else the newest installed `chromium_headless_shell-N`, then
+`chromium-N`, of `PLAYWRIGHT_BROWSERS_PATH` or the platform's cache (`~/.cache/ms-playwright`
+on Linux, `$XDG_CACHE_HOME` when set; `~/Library/Caches/ms-playwright` on macOS;
+`%LOCALAPPDATA%\ms-playwright` on Windows), with the executable inside it each platform has.
+So the tests run when playwright-core was updated and wants a revision not downloaded yet
+(`npx playwright-core install chromium-headless-shell` fetches it). Nothing installed and no
+variable: `undefined`, and Playwright says what is missing.
 
 ## Manual tests
 
