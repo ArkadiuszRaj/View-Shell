@@ -476,8 +476,10 @@ i przybliża zwyczajnie.
 ponownie, zamiast wyglądać na działającą albo pokazywać puste panele: najpóźniej po 2–3 s na górze
 strony czerwony pasek „Serwer programu przestał działać: uruchom go ponownie z menu albo ze Start
 View.” / „The program's server has stopped: start it again from the menu or Start View.”
-(View-Shell `shell/ServerGone.tsx`, W-04 poprawione; Start View mówi o sobie własnymi słowami,
-SELforge zakrywa stronę swoim „Łączenie…”). Gdy program wróci pod tym samym adresem (ten sam
+(View-Shell `shell/ServerGone.tsx`, W-04 poprawione; Start View i Flow View mówią w nim własnymi
+słowami; własne komunikaty mają nadal SELforge (zasłona „Łączę ponownie…” z kopiami niezapisanych
+zmian), CIQ View (okno z poleceniem uruchomienia serwera) i PC View (usługa: „utracono połączenie
+z serwerem, ponawiam…” w pasku stanu)). Gdy program wróci pod tym samym adresem (ten sam
 port, uśpiony i obudzony komputer), pasek znika sam; inny przebieg serwera, gdy strumień podaje
 `boot`, daje przycisk Wczytaj ponownie. Nowy start otwiera się normalnie.
 - [ ] mysz
