@@ -395,6 +395,12 @@ dokumentu i panelem. Linia poleceń przyjmuje to samo co menu (ten sam rejestr),
 polecenia (np. o punkt) zadaje w niej; na dotyku ma przyciski **Enter** i **Esc**, bo
 klawiatura ekranowa nie ma Esc.
 
+**Serwer zniknął** (zabity, awaria, koniec pracy): strona nie może wyglądać na działającą.
+Strumień `/api/alive` otwiera `connectAlive` (`shell/ServerGone.tsx`), a `<ServerGone>` mówi
+czerwonym paskiem na górze strony, że serwer programu przestał działać i trzeba go uruchomić
+ponownie (z menu albo ze Start View); pasek znika sam, gdy serwer wróci pod tym samym adresem,
+a po innym przebiegu serwera daje Wczytaj ponownie.
+
 ## 11. Dotyk
 
 Program ma działać na tablecie bez klawiatury i myszy, i na laptopie z ekranem dotykowym,
@@ -479,7 +485,9 @@ kopia pliku angielskiego; podręcznik w obu językach.
   je zmieniać, gdy program na to pozwala.
 - **Motyw** przez `:root[data-theme]` i wspólne zmienne (`--panel`, `--line`, `--dim`,
   `--brand`, `--hit`); oba motywy sprawdzone przy każdej zmianie interfejsu. Ikona motywu
-  nie zmienia się ze słońca w księżyc; stan widać w Widok › Motyw.
+  nie zmienia się ze słońca w księżyc; stan widać w Widok › Motyw. Motyw, język i inne wybory
+  strony trzyma serwer programu (`registerPrefs`, `loadPrefs` z `shell/prefs.ts`), nie tylko
+  localStorage: port, a z nim pamięć przeglądarki, zmienia się przy każdym starcie.
 - **Tłumaczenia**: podpisy poleceń, opisy i pytania z katalogu tłumaczeń po `id` polecenia
   (`mi.<id>`, `desc.<id>` jak w SELtrace), menu po ścieżce (`mi.File/Export`). Angielski to
   tekst źródłowy, inne języki to kopia jego pliku przetłumaczona; test sprawdza, że żadnego
@@ -610,6 +618,8 @@ pierwszym programie, który ich potrzebuje, i dokłada do `shell/`:
 | `StatusButton` (nagłówki, filtr, akcje, `open`), `MenuButton` | `Status.tsx` | SELforge (`.status-btn`), SELect (`StatusMenu`), SELscope (`MenuButton`) |
 | `HelpPanel` (zagnieżdżone listy, `<img>`, kotwice bez polskich znaków, kilka dokumentów) | `Help.tsx` | SELtrace, GED View (`Help.tsx`), PC View, SELect |
 | `storage` (`stored` / `store`) | `store.ts` | GED View |
+| `loadPrefs` (wybory strony trzymane przez serwer, `registerPrefs`, `/api/prefs`: przetrwają start na innym porcie) | `prefs.ts`, `server/prefs.ts` | nowe (12.2026); `upgrade.json` z `upgrade/` |
+| `connectAlive`, `ServerGone` (pasek „serwer przestał działać”, powrót pod tym samym adresem, Wczytaj ponownie po innym przebiegu) | `ServerGone.tsx` | Start View (`lost`), SELforge (`LinkBanner.tsx`) (12.2026) |
 | `About` (Pomoc › O programie), `/api/about`, lista zmian przy budowaniu | `About.tsx`, `about/`, `tools/about.mjs` | nowe (12.2026); okna „O programie” CAD View, FITS View, Part View i in. |
 | `Confirm` (pytanie: Zapisz / Nie zapisuj / Anuluj, Zastąp / Anuluj), `useConfirm`, `guardUnsaved`, `writeAsking` (409 jako pytanie o zastąpienie), `guardUnload` (zamknięcie strony ze zmianami) | `Confirm.tsx`, `unsaved.ts` | MORSE Editor (12.2026) |
 | zmienne `--hit`, style stref | `shell.css` | GED View (`:root`), SELtrace |

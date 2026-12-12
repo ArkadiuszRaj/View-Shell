@@ -372,8 +372,9 @@ Ctrl+N nie są skrótami programu.
 **Wynik:** na początku motyw jak system i język jak przeglądarka; zmiana działa od razu w całym oknie
 (menu, panele, okna, pasek stanu; podręcznik w panelu Pomoc w nowym języku); bieżący wybór
 zaznaczony ● w menu Widok; ikona motywu nie zamienia słońca w księżyc; po ponownym uruchomieniu
-motyw i język są takie jak wybrane. Pozycja Motyw › System **(znany brak)** w większości programów
-(braki W-02, W-03).
+motyw i język są takie jak wybrane, choć port jest inny (serwer trzyma je w `prefs.json` swojego
+folderu, View-Shell `server/prefs.ts`; W-03 poprawione). Pozycja Motyw › System **(znany brak)** w
+większości programów (brak W-02).
 - [ ] mysz
 - [ ] dotyk
 
@@ -472,9 +473,13 @@ i przybliża zwyczajnie.
 3. Uruchom program ponownie.
 
 **Wynik:** strona mówi wyraźnie, że program (jego usługa) nie działa i że trzeba go uruchomić
-ponownie, zamiast wyglądać na działającą albo pokazywać puste panele; polecenia wymagające usługi
-kończą się komunikatem, nie cichym błędem; nowy start otwiera się normalnie. Dziś mówi to Start
-View i SELforge, w pozostałych programach **(znany brak)** (brak W-04).
+ponownie, zamiast wyglądać na działającą albo pokazywać puste panele: najpóźniej po 2–3 s na górze
+strony czerwony pasek „Serwer programu przestał działać: uruchom go ponownie z menu albo ze Start
+View.” / „The program's server has stopped: start it again from the menu or Start View.”
+(View-Shell `shell/ServerGone.tsx`, W-04 poprawione; Start View mówi o sobie własnymi słowami,
+SELforge zakrywa stronę swoim „Łączenie…”). Gdy program wróci pod tym samym adresem (ten sam
+port, uśpiony i obudzony komputer), pasek znika sam; inny przebieg serwera, gdy strumień podaje
+`boot`, daje przycisk Wczytaj ponownie. Nowy start otwiera się normalnie.
 - [ ] mysz
 
 ---
@@ -488,8 +493,8 @@ z kolumny TM.
 |---|---|---|---|---|
 | W-01 | Brak pozycji Pomoc › Podręcznik PDF: PDF-y podręcznika są tylko plikami wydania (`tools/mk_release.sh`, krok 3b) | podręcznik do druku i do czytania bez programu trzeba szukać na GitHubie | polecenia `help.*` w `src/client` programów: tylko `help.manual`, `help.keys`, `help.about` i własne programu (SELforge, Flow View) | TM-WSP-HLP-02 |
 | W-02 | Motyw tylko Jasny i Ciemny; „jak system” jest wartością początkową, nie wyborem (wyjątek: SELect) | kto raz wybrał motyw, nie wróci do zmiany z systemem (tryb nocny) | FITS View `src/client/App.tsx` (`type Theme = "dark" \| "light"`, `prefers-color-scheme` tylko jako wartość domyślna); manifest rozdz. 12 nie wymienia „System” | TM-WSP-THM-01 |
-| W-03 | Motyw, język i inne wybory strony są w localStorage źródła `http://127.0.0.1:<port>`, a port jest losowany przy każdym starcie (`--port 0`): po ponownym uruchomieniu z menu wybór może przepaść | podstawowe oczekiwanie: program pamięta ustawienia | `shell/store.ts` (localStorage); `src/server/index.ts` programów (`port: 0`); `upgrade/server/upgrade.ts` trzyma swoje wybory w `<cache>/upgrade.json` właśnie dlatego („the port, and with it the storage of the browser, changes at every start”); Start View ma stały port 8090 | TM-WSP-THM-01 |
-| W-04 | Brak wspólnego komunikatu „usługa nie działa” po zerwaniu połączenia: strona trzyma `EventSource("/api/alive")`, ale nie reaguje na jego błąd | po awarii albo zabiciu procesu strona wygląda na działającą, polecenia giną po cichu | FITS View `src/client/App.tsx` (`new EventSource("/api/alive")` bez obsługi błędu); jest w Start View (`src/client/i18n.ts`, `lost`) i SELforge (`src/client/LinkBanner.tsx`); w `shell/` brak takiej części | TM-WSP-ERR-01 |
+| W-03 | ~~Motyw, język i inne wybory strony są w localStorage źródła `http://127.0.0.1:<port>`, a port jest losowany przy każdym starcie (`--port 0`): po ponownym uruchomieniu z menu wybór może przepaść~~ **Poprawione:** wybory strony trzyma serwer programu w pliku `prefs.json` jego folderu (View-Shell `server/prefs.ts`, `GET`/`PUT /api/prefs`, za strażą programu); strona przed narysowaniem wpisuje je do localStorage i odsyła każdą zmianę (`shell/prefs.ts`, `loadPrefs`); przy pierwszym starcie z tym przenosi dawne wybory przeglądarki | podstawowe oczekiwanie: program pamięta ustawienia | `server/prefs.ts`, `shell/prefs.ts`; programy: `registerPrefs` w `src/server`, `loadPrefs` w `src/client/main.tsx` | TM-WSP-THM-01 |
+| W-04 | ~~Brak wspólnego komunikatu „usługa nie działa” po zerwaniu połączenia: strona trzyma `EventSource("/api/alive")`, ale nie reaguje na jego błąd~~ **Poprawione:** `shell/ServerGone.tsx`: `connectAlive` otwiera `/api/alive` zamiast `new EventSource` i pilnuje go, `<ServerGone>` mówi na górze strony (po polsku i po angielsku), że serwer przestał działać i trzeba uruchomić program ponownie; gdy serwer wróci pod tym samym adresem (uśpiony komputer), komunikat znika sam; inny przebieg serwera (zdarzenie `boot`) – przycisk Wczytaj ponownie | po awarii albo zabiciu procesu strona wygląda na działającą, polecenia giną po cichu | `shell/ServerGone.tsx`; programy: `connectAlive` i `<ServerGone>` w `src/client` | TM-WSP-ERR-01 |
 | W-05 | Ochrona API niejednolita: Start View, CAN View, CAM View, Flow View (`?k=`) i SELforge (`?t=`) wymagają klucza, pozostałe programy tylko sprawdzają Host, Origin i Sec-Fetch-Site | na komputerze wielu użytkowników inny użytkownik może wołać API programu na 127.0.0.1 (pliki z wiersza poleceń, aktualizacja) | `src/server/siteGuard.ts` programów („a client that is not a browser … what a program of this computer could do anyway”); `View-Launcher/src/server/guard.ts` uzasadnia klucz właśnie tym | TM-WSP-SEC-01 |
 | W-06 | Brak klawisza przejścia do paska menu (F10); do menu dochodzi się tylko Tab | praca samą klawiaturą (manifest zakazuje akceleratorów Alt, innego wejścia nie podaje) | `shell/MenuBar.tsx` (`onKey` działa tylko przy otwartym menu) | TM-WSP-WIN-03 |
 | W-07 | ~~`siteGuard.ts` i `awake.ts` są kopią w każdym programie, nie częścią View-Shell~~ **Poprawione:** są w View-Shell `server/` (wersja SELect, z trasą `/*`), programy importują je z `src/view-shell/server/` | poprawka ochrony albo końca pracy trafia teraz do jednego repozytorium | `server/siteGuard.ts`, `server/awake.ts` | TM-WSP-SEC-01, TM-WSP-START-03 |

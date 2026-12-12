@@ -12,7 +12,7 @@
 > program**. Fixes and additions go here, and a program moves its submodule. A program's
 > additions wait in its own `shell-extra/` until they come here.
 
-**shell 2.5, 2026-12-12.**
+**shell 2.6, 2026-12-12.**
 
 The parts of the window every program of the family uses, by the interface manifest (chapter
 14). Start View uses them itself and is their first test. A program attaches View-Shell as a submodule,
@@ -59,7 +59,9 @@ zone (`.menubar-row .logo`, `.side-panel .my-thing`), never change what shell gi
 | `About.tsx` | `About`: Help › About, the same window in every program (`about/README.md`): logo, name, version, description, the license in two sentences with its text, the latest version on GitHub with the update action and what changed in it, what changed in this version; `.about-*` in `shell.css` | 5, 16 |
 | `Confirm.tsx` | `Confirm` (a question in the window of About: title, text, the answers left to right, the primary one in the accent colour with the focus, a `danger` one in `--danger`; Escape and a click beside it are its `cancel`, before the program's own listeners; `role=alertdialog`, over every window, `z-index` 1100), `useConfirm()` (`{ ask, dialog, open }`: `await ask(q)` answers the button's id; one question at a time), `unsavedQuestion({ name, lang, text, readOnly })` (Cancel / Don't save / Save; `readOnly`: why it cannot be saved, Save left out), `overwriteQuestion({ name, lang, text })` (Cancel / Replace), `CONFIRM_TEXTS` (Polish, English), `confirmLang`; `.confirm-*` in `shell.css` | 16 |
 | `unsaved.ts` | without React: `guardUnsaved({ dirty, ask, save, go })` (no changes: the action at once; Cancel: nothing; Don't save: the action; Save: `save(then)` and the action, `false` from it leaves the action, `SAVE_LATER` when it saves later through a Save as window and calls `then` itself), `isDirty(base, now)`, `writeAsking(write, confirmOverwrite, overwrite?, conflict?)` (a write refused as there already, by default HTTP 409 `isConflict`, asked and done again with `overwrite: true`), `guardUnload(dirty)` (beforeunload: the browser asks while `dirty()`; answers the remover) | 16 |
-| `store.ts` | `storage(prefix)`: `stored` / `store` in localStorage | 14 |
+| `store.ts` | `storage(prefix)`: `stored` / `store` in localStorage (kept by the server too once the page called `loadPrefs`) | 14 |
+| `prefs.ts` | `loadPrefs({ prefixes, headers?, url? })`: awaited before the page is drawn; the server's choices (`server/prefs.ts`, `GET /api/prefs`) put into localStorage, keys under the prefixes it does not have taken out; the first run (no file yet, `fresh`) sends the browser's old choices instead; afterwards every `setItem` / `removeItem` / `clear` of localStorage under the prefixes is sent (`PUT`, 300 ms after the last one, at once when the page goes); no answer in 1.5 s: the page as before, on the browser's copy; `reconcile`, `ownEntries` | 12, 14 |
+| `ServerGone.tsx` | `connectAlive(url, { graceMs, retryMs })` (an `EventSource` watched: broken over 2 s "down", open again "up", a stream given up by the browser opened again every 3 s with the page's listeners, another `event: boot` id "restarted"; one state per page: `aliveState`, `onAlive`, `useServerAlive`), `ServerGone` (`lang`, `text`, `quiet`; the banner `.server-gone` at the top, `role=alert`, Reload when restarted), `SERVER_GONE_TEXTS` | 10, 14 |
 | `shell.css` | `--hit` (32 px, 44 px for a coarse pointer), the menu bar, the menus, the tooltip, the rail and its marks, the panel, the manual, the toolbar, the palette, the status bar's choices (`--hit` high), the menu button; hover effects only under `(hover: hover)` | 3, 11 |
 
 Not here yet (taken from SELtrace when the first program needs them): the layers panel with
@@ -79,6 +81,29 @@ over the document, the fold into ☰, the keys stepping aside for an open menu a
 `<dialog>`, not for a closed one).
 
 ## Changes
+
+- **shell 2.6, 2026-12-12** — two gaps of the family (docs/testy-manualne-wspolne.md W-03, W-04):
+  - the page's choices kept across starts: `prefs.ts` with the server's `server/prefs.ts`. The
+    address of most programs changes at every start (`--port 0`) and localStorage is per address:
+    a theme or a language chosen was gone at the next start. Now the server keeps them in
+    `prefs.json` of its folder; the page fills localStorage from it before it is drawn, so
+    `storage()` and a program's own `localStorage.getItem` need no change. In a program, two lines:
+
+    ```ts
+    // src/server: after the guard
+    registerPrefs(app, { file: path.join(cacheHome(), "prefs.json") });
+    // src/client/main.tsx: the page drawn once the choices are in
+    loadPrefs({ prefixes: ["fits-view."] }).finally(() => createRoot(root).render(<App />));
+    ```
+
+    A value read at the import of a module (before `main.tsx` runs) would miss the server's
+    copy: read them in the components or in `main.tsx`'s callback.
+  - the server gone: `ServerGone.tsx`. `connectAlive("/api/alive")` in place of
+    `new EventSource("/api/alive")` (its `addEventListener`, `close` as before), `<ServerGone
+    lang={lang} />` once on the page; `.server-gone` in `shell.css`. What to take out of a program
+    with it: its own `onerror` on the stream that only said "lost", its own banner when it says
+    the same (Start View's `lost`: `text` keeps its own words; SELforge's cover with its backup
+    stays its own).
 
 - **shell 2.5, 2026-12-12** — `Confirm.tsx` and `unsaved.ts` (from MORSE Editor's own question
   window and `src/client/unsaved.ts`): a question in the family's window, Save / Don't save /

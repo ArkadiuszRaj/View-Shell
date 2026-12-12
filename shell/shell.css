@@ -809,3 +809,46 @@ button.tool[aria-disabled="true"] {
     filter: brightness(1.1);
   }
 }
+
+/* ---------- the program's server gone (ServerGone.tsx): a banner at the top, over everything,
+   until the server is back (or Reload, when it is another run of it) */
+.server-gone {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-width: min(720px, calc(100vw - 16px));
+  padding: 8px 14px;
+  background: var(--danger, #c03030);
+  color: #fff;
+  border-radius: 6px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.server-gone-text {
+  font-weight: 600;
+}
+.server-gone-wait {
+  opacity: 0.85;
+  font-size: 13px;
+}
+.server-gone-reload {
+  min-height: var(--hit);
+  padding: 0 14px;
+  font: inherit;
+  color: #fff;
+  background: transparent;
+  border: 1px solid #fff;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.server-gone-reload:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
