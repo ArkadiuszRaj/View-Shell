@@ -77,6 +77,20 @@ export function mergePrefs(kept: Prefs, change: unknown, maxBytes = MAX_BYTES): 
   return { prefs: next };
 }
 
+/**
+ * the body as an object: parsed already by fastify, or a Buffer or a string where the program
+ * took fastify's parsers away (SELect: every body a Buffer); undefined when it is no JSON
+ */
+export function bodyOf(body: unknown): unknown {
+  if (Buffer.isBuffer(body)) body = body.toString("utf8");
+  if (typeof body !== "string") return body;
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 export function registerPrefs(app: FastifyInstance, o: PrefsOptions): void {
   const route = o.route ?? "/api/prefs";
   const maxBytes = o.maxBytes ?? MAX_BYTES;
@@ -90,7 +104,7 @@ export function registerPrefs(app: FastifyInstance, o: PrefsOptions): void {
     return { prefs: p ?? {}, fresh: p === null };
   });
   app.put(route, { bodyLimit: maxBytes * 2 }, async (req, reply) => {
-    const r = mergePrefs(now() ?? {}, req.body, maxBytes);
+    const r = mergePrefs(now() ?? {}, bodyOf(req.body), maxBytes);
     if ("error" in r) return reply.code(r.code).send({ error: r.error });
     try {
       writePrefs(o.file, r.prefs);

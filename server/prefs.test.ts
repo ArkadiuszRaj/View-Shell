@@ -74,6 +74,18 @@ describe("/api/prefs", () => {
     expect(existsSync(file)).toBe(false);
     await a.close();
   });
+  it("a program without fastify's parsers (every body a Buffer, as SELect's): the JSON read all the same", async () => {
+    const file = path.join(dir, "prefs.json");
+    const app = Fastify();
+    app.removeAllContentTypeParsers();
+    app.addContentTypeParser("*", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
+    registerPrefs(app, { file });
+    const put = await app.inject({ method: "PUT", url: "/api/prefs", headers: { "content-type": "application/json" }, payload: JSON.stringify({ "s.theme": "dark" }) });
+    expect(put.statusCode).toBe(200);
+    expect(readPrefs(file)).toEqual({ "s.theme": "dark" });
+    expect((await app.inject({ method: "PUT", url: "/api/prefs", headers: { "content-type": "application/json" }, payload: "{no" })).statusCode).toBe(400);
+    await app.close();
+  });
   it("behind the program's guard: a hook of onRequest refuses it as the rest of /api", async () => {
     const app = Fastify();
     app.addHook("onRequest", async (req, reply) => {
