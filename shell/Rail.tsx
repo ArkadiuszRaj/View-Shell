@@ -84,7 +84,7 @@ export function Rail(props: { tabs: RailTab[]; open: string | null; onOpen: (id:
  * open (the bars, the tool's row, the palette, the status bar, a menu, a window, the tooltip,
  * and anything marked `data-keep-panel`).
  */
-export const KEEP_PANEL = ".rail, .menubar, .menubar-row, .toolbar, .tool-row, .palette, .status, .status-bar, footer, .menu, .tip, [role=dialog], dialog, [data-keep-panel]";
+export const KEEP_PANEL = ".rail, .menubar, .menubar-row, .toolbar, .tool-row, .palette, .status, .status-bar, footer, .menu, .tip, [role=dialog], [role=alertdialog], dialog, [data-keep-panel]";
 
 export function SidePanel(props: {
   id: string;

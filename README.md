@@ -16,6 +16,7 @@
 | `shell/` | the parts of the window: menu bar, toolbar and palette, rail and panels, status bar, tooltips, gestures, the manual (React) | `shell/README.md` |
 | `upgrade/` | a newer release of the program offered, fetched, checked against its SHA-256 and installed the way the program was installed (fastify server + a box on the page) | `upgrade/README.md` |
 | `about/`, `shell/About.tsx`, `tools/about.mjs` | Help › About: the program, its description and license, the latest version on GitHub, what changed (the program's `docs/about.json`, the changes written at build time) | `about/README.md` |
+| `shell/Confirm.tsx`, `shell/unsaved.ts` | a question in the family's window (`Confirm`, `useConfirm`: Save / Don't save / Cancel, Replace / Cancel, Escape and a click beside it Cancel, 44 px for a finger, the texts in Polish and English) and the flow of unsaved changes without React (`guardUnsaved`: ask, save or drop, then the action; `writeAsking`: a 409 asked as an overwrite; `guardUnload`: closing the page with changes) | `shell/README.md` |
 | `server/` | the server's shared guards: `siteGuard.ts` (the API only to the program's own page: Host, Origin, Sec-Fetch-Site) and `awake.ts` (the end of the server once no page is open, counted while the computer is awake) | the files' heads |
 | `docs/manifest-interfejsu.md` | the interface manifest of the family (Polish) | |
 | `tools/manual_pdf.py` | the program's manual (`docs/podrecznik.md`, `docs/manual.md`) as a PDF to read and print | below |

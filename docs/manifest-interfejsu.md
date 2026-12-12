@@ -611,6 +611,7 @@ pierwszym programie, który ich potrzebuje, i dokłada do `shell/`:
 | `HelpPanel` (zagnieżdżone listy, `<img>`, kotwice bez polskich znaków, kilka dokumentów) | `Help.tsx` | SELtrace, GED View (`Help.tsx`), PC View, SELect |
 | `storage` (`stored` / `store`) | `store.ts` | GED View |
 | `About` (Pomoc › O programie), `/api/about`, lista zmian przy budowaniu | `About.tsx`, `about/`, `tools/about.mjs` | nowe (12.2026); okna „O programie” CAD View, FITS View, Part View i in. |
+| `Confirm` (pytanie: Zapisz / Nie zapisuj / Anuluj, Zastąp / Anuluj), `useConfirm`, `guardUnsaved`, `writeAsking` (409 jako pytanie o zastąpienie), `guardUnload` (zamknięcie strony ze zmianami) | `Confirm.tsx`, `unsaved.ts` | MORSE Editor (12.2026) |
 | zmienne `--hit`, style stref | `shell.css` | GED View (`:root`), SELtrace |
 | `bus`, stan w hookach | — | SELforge (`appState.ts`) |
 | `Welcome` z ostatnimi | — | GED View (`Catalog.tsx`), SELforge (`Welcome.tsx`) |
@@ -678,6 +679,14 @@ Projekt › Klasy sieci…) otwierają je na swojej zakładce.
   ustępuje tabeli, tabela przewija się w poziomie wewnątrz okna, cele dalej mają `--hit`.
 - **Każda zmiana to polecenie z rejestru**, jak w CLI: okno jest tylko wygodniejszą twarzą
   tych samych poleceń, a podręcznik opisuje okno, nie polecenia.
+
+**Pytanie** (`shell/Confirm.tsx`) to małe okno tej samej rodziny: tytuł, jedno zdanie,
+odpowiedzi od lewej, domyślna w kolorze akcentu z fokusem (Enter); Escape i klik obok to
+Anuluj; przyciski mają `--hit`. Akcja, która porzuciłaby niezapisane zmiany (Otwórz, Nowy, inne
+zdjęcie, inny folder), najpierw pyta **Zapisz / Nie zapisuj / Anuluj** (Zapisz to zwykły zapis
+programu, potem akcja), zamknięcie strony ze zmianami pyta przeglądarka (`beforeunload`), a zapis
+jako na plik, który już jest, pyta **Zastąp / Anuluj**: serwer odmawia (409), dopóki strona nie
+powie `overwrite: true` (`shell/unsaved.ts`). Bez okna `confirm()` przeglądarki.
 
 Kandydaci w innych programach: SELforge (cele kompilacji, toolchain, hosty), SELect (zegary,
 pinout jako ustawienia projektu), SELscope (sesja: interfejs, prędkość, plik ELF), CAD View

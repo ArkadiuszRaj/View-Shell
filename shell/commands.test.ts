@@ -167,6 +167,8 @@ describe("the command of a key", () => {
     expect(id(ev("ArrowLeft"))).toBeUndefined();
     page("[role=dialog]");
     expect(id(ev("?"))).toBeUndefined();
+    page("[role=alertdialog]");
+    expect(id(ev("s", { ctrlKey: true }))).toBeUndefined();
     page("dialog[open]");
     expect(id(ev("s", { ctrlKey: true }))).toBeUndefined();
     page();
@@ -187,6 +189,8 @@ describe("the command of a key", () => {
     // the selector of a window open, as the page reads it
     expect(WINDOW_OPEN).toContain("[role=dialog]:not(dialog:not([open]))");
     expect(WINDOW_OPEN).toContain("dialog[open]");
+    // a question (Confirm.tsx) is a window
+    expect(WINDOW_OPEN).toContain("[role=alertdialog]");
   });
   it("runs it in the capture phase; a greyed one's key is eaten, not run", () => {
     page();

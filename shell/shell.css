@@ -734,3 +734,78 @@ button.tool[aria-disabled="true"] {
     background: transparent;
   }
 }
+
+/* ---------- a question (Confirm.tsx): Save / Don't save / Cancel, Replace / Cancel; the window
+   of Help › About, smaller, over everything (also over a program's own windows) */
+.confirm-back {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+.confirm-window {
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(86vh, 560px);
+  overflow: auto;
+  padding: 16px 18px 14px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  outline: none;
+}
+.confirm-window h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  line-height: 1.3;
+}
+.confirm-text {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--dim);
+}
+.confirm-text p {
+  margin: 6px 0;
+}
+.confirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.confirm-window button {
+  min-height: var(--hit);
+  min-width: 88px;
+  padding: 0 14px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.confirm-window button.confirm-danger {
+  color: var(--danger, #d04040);
+}
+.confirm-window button.confirm-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #fff);
+}
+.confirm-window button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .confirm-window button:hover {
+    background: var(--active, rgba(127, 127, 127, 0.15));
+  }
+  .confirm-window button.confirm-primary:hover {
+    background: var(--accent);
+    filter: brightness(1.1);
+  }
+}

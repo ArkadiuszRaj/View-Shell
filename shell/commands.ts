@@ -217,12 +217,12 @@ export function passesField(combo: string): boolean {
 }
 
 /** a window over the page: `[role=dialog]` or `dialog[open]`, not a closed `<dialog>` kept in the page */
-export const WINDOW_OPEN = "ul.menu, [role=dialog]:not(dialog:not([open])), dialog[open]";
+export const WINDOW_OPEN = "ul.menu, [role=dialog]:not(dialog:not([open])), [role=alertdialog]:not(dialog:not([open])), dialog[open]";
 
 /**
  * The keys belong to something else now: an open menu (it walks its items with the arrows), a
- * window over the page (`[role=dialog]`, `dialog[open]`: its own keys; a closed `<dialog>`, even
- * with `role="dialog"`, is none), an element that takes its own keys (`data-own-keys`: a graph
+ * window over the page (`[role=dialog]`, `[role=alertdialog]`: a question of Confirm.tsx,
+ * `dialog[open]`: its own keys; a closed `<dialog>`, even with `role="dialog"`, is none), an element that takes its own keys (`data-own-keys`: a graph
  * moving its point with the arrows). bindShortcuts' default.
  */
 export function keysAside(e: KeyboardEvent): boolean {
