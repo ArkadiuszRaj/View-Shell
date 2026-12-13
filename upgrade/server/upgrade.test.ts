@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -113,80 +114,75 @@ describe("the install as root, from root's own copy", () => {
 });
 
 describe("latestRelease", () => {
-  it("asks GitHub only what may have changed, between runs too", async () => {
+  const feed = readFileSync(fileURLToPath(new URL("./fixtures/FITS-View-release.atom", import.meta.url)), "utf8");
+  it("reads <repo>-release from the web, no API, its answer believed a while; the private repository by the API only with a token", async () => {
     const { mkdtempSync, rmSync } = await import("node:fs");
     const os = await import("node:os");
-    const dir = mkdtempSync(path.join(os.tmpdir(), "upgrade-ask-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "upgrade-web-"));
     const file = path.join(dir, "kept.json");
-    const was = process.env.GITHUB_TOKEN;
-    process.env.GITHUB_TOKEN = "t";
     const asked: string[] = [];
-    const body = { tag_name: "v1.3", html_url: "https://x/v1.3", body: "", assets: [] };
-    // the public repository has no release; the private one has, then answers "unchanged"
-    const f = (async (url: string, init?: { headers?: Record<string, string> }) => {
-      asked.push(url.replace(/^.*\/repos\/[^/]+\//, "") + (init?.headers?.["If-None-Match"] ? " (etag)" : ""));
-      if (url.includes("-release/")) return new Response("", { status: 404 });
-      if (init?.headers?.["If-None-Match"] === '"e1"') return new Response(null, { status: 304 });
-      return new Response(JSON.stringify(body), { status: 200, headers: { etag: '"e1"' } });
+    const f = (async (url: string, init?: RequestInit) => {
+      const auth = !!(init?.headers as Record<string, string>)?.Authorization;
+      asked.push(url.replace(/^https:\/\/[^/]+\/(repos\/)?[^/]+\//, "") + (auth ? " (token)" : ""));
+      if (url === "https://github.com/ArkadiuszRaj/FITS-View-release/releases/latest")
+        return new Response(null, { status: 302, headers: { location: "https://github.com/ArkadiuszRaj/FITS-View-release/releases/tag/v1.7" } });
+      if (url.endsWith("FITS-View-release/releases.atom")) return new Response(feed, { status: 200, headers: { etag: 'W/"f"' } });
+      if (url.startsWith("https://github.com/")) return new Response("", { status: 404 });
+      return new Response(JSON.stringify({ tag_name: "v2.0", html_url: "https://x/v2.0", body: "", assets: [{ id: 7, name: "x", size: 1 }] }), { status: 200 });
     }) as typeof fetch;
+    const none = async () => undefined;
     try {
-      expect((await latestRelease("X", file, f))?.tag).toBe("v1.3");
-      expect((await latestRelease("X", file, f))?.tag).toBe("v1.3");
-      // the 404 believed for an hour; the second answer an unchanged one (not counted)
-      expect(asked).toEqual(["X-release/releases/latest", "X/releases/latest", "X/releases/latest (etag)"]);
+      const r = await latestRelease("FITS-View", file, f, none);
+      expect(r?.tag).toBe("v1.7");
+      expect(r?.assets.find((a) => a.name === "fits-viewer-1.7-x86_64.AppImage")).toEqual({
+        name: "fits-viewer-1.7-x86_64.AppImage",
+        size: 47815160,
+        url: "https://github.com/ArkadiuszRaj/FITS-View-release/releases/download/v1.7/fits-viewer-1.7-x86_64.AppImage",
+      });
+      expect(shaInNotes(r!.notes, "fits-viewer-1.7-x86_64.AppImage")).toBe("1eed8aeed4a07d7da8053feba29397713ed4f3c26d3974ab4587f6c80233bedb");
+      expect(asked).toEqual(["FITS-View-release/releases/latest", "FITS-View-release/releases.atom"]);
+      // believed a while, between runs too; forced: the redirect only (the same tag)
+      asked.length = 0;
+      expect((await latestRelease("FITS-View", file, f, none))?.tag).toBe("v1.7");
+      expect(asked).toEqual([]);
+      expect((await latestRelease("FITS-View", file, f, none, true))?.notes).toBe(r?.notes);
+      expect(asked).toEqual(["FITS-View-release/releases/latest"]);
+      // no public release: without a token nothing more; with one the API of the repository
+      asked.length = 0;
+      expect(await latestRelease("X", file, f, none)).toBeUndefined();
+      expect(asked).toEqual(["X-release/releases/latest"]);
+      asked.length = 0;
+      expect((await latestRelease("X", file, f, async () => "t"))?.assets).toEqual([{ id: 7, name: "x", size: 1 }]);
+      expect(asked).toEqual(["X/releases/latest (token)"]);
     } finally {
-      if (was === undefined) delete process.env.GITHUB_TOKEN;
-      else process.env.GITHUB_TOKEN = was;
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("the limit without a token does not stop the question asked with one, nor the other way round", async () => {
-    const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
+  it("the token's limit pauses only the API", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
     const os = await import("node:os");
     const dir = mkdtempSync(path.join(os.tmpdir(), "upgrade-limit-"));
     const file = path.join(dir, "kept.json");
     const reset = Math.floor(Date.now() / 1000) + 3600;
+    let pub = false;
     const asked: string[] = [];
-    let limited = (_auth: boolean) => true;
-    let release = true;
-    const f = (async (url: string, init?: { headers?: Record<string, string> }) => {
-      const auth = !!init?.headers?.Authorization;
-      asked.push(url.replace(/^.*\/repos\/[^/]+\//, "") + (auth ? " (token)" : ""));
-      if (limited(auth)) return new Response("", { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) } });
-      if (!release && url.includes("-release/")) return new Response("", { status: 404 });
-      return new Response(JSON.stringify({ tag_name: "v1.4", html_url: "https://x/v1.4", body: "", assets: [] }), { status: 200 });
+    const f = (async (url: string) => {
+      asked.push(url);
+      if (url.endsWith("/releases/latest") && url.startsWith("https://github.com/"))
+        return pub ? new Response(null, { status: 302, headers: { location: "https://github.com/ArkadiuszRaj/X-release/releases/tag/v1.4" } }) : new Response("", { status: 404 });
+      if (url.endsWith(".atom")) return new Response("<feed></feed>", { status: 200 });
+      return new Response("", { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) } });
     }) as typeof fetch;
-    const none = async () => undefined;
     const tok = async () => "t";
-    const kept = () => JSON.parse(readFileSync(file, "utf8")) as { pausedUntil?: number; pausedToken?: number };
     try {
-      // without a token: the limit reached, kept as the pause without a token
-      limited = (auth) => !auth;
-      await expect(latestRelease("X", file, f, none)).rejects.toThrow(/without a token/);
-      expect(kept().pausedUntil).toBe(reset * 1000);
-      // still paused without a token: nothing asked
-      asked.length = 0;
-      await expect(latestRelease("X", file, f, none)).rejects.toThrow(/without a token/);
-      expect(asked).toEqual([]);
-      // with a token the release is asked all the same (<repo>-release with the token)
-      expect((await latestRelease("X", file, f, tok))?.tag).toBe("v1.4");
-      expect(asked).toEqual(["X-release/releases/latest (token)"]);
-      // the token's own limit kept apart: it does not pause the questions without one
-      rmSync(file);
-      limited = (auth) => auth;
-      release = false;
+      await expect(latestRelease("X", file, f, tok)).rejects.toThrow(/of the token/);
+      expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ pausedToken: reset * 1000 });
       asked.length = 0;
       await expect(latestRelease("X", file, f, tok)).rejects.toThrow(/of the token/);
-      expect(asked).toEqual(["X-release/releases/latest", "X/releases/latest (token)"]);
-      expect(kept()).toMatchObject({ pausedToken: reset * 1000 });
-      expect(kept().pausedUntil).toBeUndefined();
-      // the token paused: the public repository asked without it; its release found there
-      release = true;
-      asked.length = 0;
-      writeFileSync(file, JSON.stringify({ pausedToken: reset * 1000 }));
-      expect((await latestRelease("X", file, f, tok))?.tag).toBe("v1.4");
-      expect(asked).toEqual(["X-release/releases/latest"]);
+      expect(asked).toEqual([]); // the 404 believed, the API paused
+      pub = true;
+      expect((await latestRelease("X", file, f, tok, true))?.tag).toBe("v1.4");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

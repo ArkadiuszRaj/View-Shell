@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xml:lang="en-US">
+  <id>tag:github.com,2008:https://github.com/ArkadiuszRaj/FITS-View-release/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/ArkadiuszRaj/FITS-View-release/releases"/>
+  <link type="application/atom+xml" rel="self" href="https://github.com/ArkadiuszRaj/FITS-View-release/releases.atom"/>
+  <title>Release notes from FITS-View-release</title>
+  <updated>2026-12-10T14:33:38Z</updated>
+  <entry>
+    <id>tag:github.com,2008:Repository/1453025822/v1.7</id>
+    <updated>2026-12-10T19:22:03Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/ArkadiuszRaj/FITS-View-release/releases/tag/v1.7"/>
+    <title>FITS-View v1.7</title>
+    <content type="html">&lt;h1&gt;FITS-View v1.7&lt;/h1&gt;
+&lt;ul&gt;
+&lt;li&gt;Tag:            &lt;code&gt;v1.7&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Source commit:  &lt;code&gt;8cb1bd4561053de43f338eaa06449000ff4bb82e&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Source branch:  &lt;code&gt;main&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Built (UTC):    2026-12-10T19:19:33Z&lt;/li&gt;
+&lt;li&gt;Gate:           &lt;code&gt;make test&lt;/code&gt; -&amp;gt; &lt;strong&gt;PASS&lt;/strong&gt; on this commit&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Artefacts&lt;/h2&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;file&lt;/th&gt;
+&lt;th align=&quot;right&quot;&gt;size (bytes)&lt;/th&gt;
+&lt;th&gt;sha-256&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer_1.7_amd64.deb&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;34822696&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;684ed271c75adcd47dafa9db75c8711aca698bd9762c31a1d9cbb4bb1ab39f0a&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer-1.7-macos-arm64.tar.gz&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;44280180&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;3f00718929a4fb0b8403f566faffca6a528fa94c5897367122a1ebdf93dbe33c&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer-1.7-win64-setup.exe&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;28123865&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;764efcd18beb6b0069c4f4c0709dc83c9691a78f1d9568136f8a940ef9249645&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer-1.7-win64.zip&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;41089185&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;97d7709445e159ec335385f6b07d0e653a8e9797462a415b227fbc12d74c86fe&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer-1.7-x86_64.AppImage&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;47815160&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;1eed8aeed4a07d7da8053feba29397713ed4f3c26d3974ab4587f6c80233bedb&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h2&gt;Use&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer_1.7_amd64.deb&lt;/code&gt;: Debian/Ubuntu, system-wide: &lt;code&gt;sudo apt install ./fits-viewer_1.7_amd64.deb&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer-1.7-macos-arm64.tar.gz&lt;/code&gt;: macOS, arm64 (arm64: Apple silicon), in the Terminal: &lt;code&gt;tar xzf fits-viewer-1.7-macos-arm64.tar.gz &amp;amp;&amp;amp; fits-viewer-1.7-macos-arm64/install.sh&lt;/code&gt; (&lt;code&gt;--user&lt;/code&gt;: without sudo); README-macOS.txt in it&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer-1.7-win64-setup.exe&lt;/code&gt;: Windows, the installer (per user, no administrator)&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer-1.7-win64.zip&lt;/code&gt;: Windows, unpacked anywhere (or let Start View fetch it)&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer-1.7-x86_64.AppImage&lt;/code&gt;: Linux, no installation: &lt;code&gt;chmod +x fits-viewer-1.7-x86_64.AppImage &amp;amp;&amp;amp; ./fits-viewer-1.7-x86_64.AppImage&lt;/code&gt; (or let Start View fetch it)&lt;/li&gt;
+&lt;li&gt;One file: &lt;code&gt;gh release download v1.7 -R ArkadiuszRaj/FITS-View-release -p &#39;&amp;lt;file&amp;gt;&#39;&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Manual&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;FITS-View-manual.pdf&lt;/code&gt;: the manual of v1.7 as a PDF, to read and print&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;FITS-View-podrecznik.pdf&lt;/code&gt;: the manual of v1.7 as a PDF, to read and print&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Zmiany / Changes&lt;/h2&gt;
+&lt;p&gt;Od / since &lt;code&gt;v1.6&lt;/code&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;View-Shell moved to 6d34ba4: the manual&#39;s PDF check samples the words of the text&lt;/li&gt;
+&lt;li&gt;Help › About from View-Shell (src/view-shell moved to it)&lt;/li&gt;
+&lt;li&gt;No e-mail address in the package metadata&lt;/li&gt;
+&lt;li&gt;The manual as PDFs (View-Shell&#39;s tools/manual_pdf.py, the submodule moved to it)&lt;/li&gt;
+&lt;li&gt;No stale star fit, no blank pixel counted, the tables&#39; scaling applied&lt;/li&gt;
+&lt;li&gt;The manual with recipes (docs/manual.md, docs/podrecznik.md)&lt;/li&gt;
+&lt;/ul&gt;</content>
+    <author>
+      <name>ArkadiuszRaj</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/u/16072469?s=60&amp;v=4"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1453025822/v1.6</id>
+    <updated>2026-12-10T14:33:35Z</updated>
+    <link rel="alternate" type="text/html" href="https://github.com/ArkadiuszRaj/FITS-View-release/releases/tag/v1.6"/>
+    <title>FITS-View v1.6</title>
+    <content type="html">&lt;h1&gt;FITS-View v1.6&lt;/h1&gt;
+&lt;ul&gt;
+&lt;li&gt;Tag:            &lt;code&gt;v1.6&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Source commit:  &lt;code&gt;e88af35284c930399923e5951d4d21bb700b9dc2&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Source branch:  &lt;code&gt;main&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Built (UTC):    2026-12-10T14:31:24Z&lt;/li&gt;
+&lt;li&gt;Gate:           &lt;code&gt;make test&lt;/code&gt; -&amp;gt; &lt;strong&gt;PASS&lt;/strong&gt; on this commit&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Artefacts&lt;/h2&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;file&lt;/th&gt;
+&lt;th align=&quot;right&quot;&gt;size (bytes)&lt;/th&gt;
+&lt;th&gt;sha-256&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer_1.6_amd64.deb&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;33234752&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;0512581aab12b9fdbd201fbbaf45885b176c771c3350330171f45d7bdd0695b1&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer-1.6-macos-arm64.tar.gz&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;42667369&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;1a64c51f2a45bff9d9099182253727f41fd9675bf7486d352d6599596afc0a4c&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer-1.6-win64-setup.exe&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;26542297&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;ff57f889895592558965b8417916f600d07afa36665bd542f28b68667581a8f5&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer-1.6-win64.zip&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;39469423&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;bbe954e40729c56a142aac5151f3528e6ad510d65c6d5c6b59284017f0a05a43&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;code&gt;fits-viewer-1.6-x86_64.AppImage&lt;/code&gt;&lt;/td&gt;
+&lt;td align=&quot;right&quot;&gt;46205432&lt;/td&gt;
+&lt;td&gt;&lt;code&gt;26cd5be3f480f45482c3ea5c9a517d41ff9b1e3414a537881ea930fe0aeb8c84&lt;/code&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h2&gt;Use&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer_1.6_amd64.deb&lt;/code&gt;: Debian/Ubuntu, system-wide: &lt;code&gt;sudo apt install ./fits-viewer_1.6_amd64.deb&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer-1.6-macos-arm64.tar.gz&lt;/code&gt;: macOS, arm64 (arm64: Apple silicon), in the Terminal: &lt;code&gt;tar xzf fits-viewer-1.6-macos-arm64.tar.gz &amp;amp;&amp;amp; fits-viewer-1.6-macos-arm64/install.sh&lt;/code&gt; (&lt;code&gt;--user&lt;/code&gt;: without sudo); README-macOS.txt in it&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer-1.6-win64-setup.exe&lt;/code&gt;: Windows, the installer (per user, no administrator)&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer-1.6-win64.zip&lt;/code&gt;: Windows, unpacked anywhere (or let Start View fetch it)&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;fits-viewer-1.6-x86_64.AppImage&lt;/code&gt;: Linux, no installation: &lt;code&gt;chmod +x fits-viewer-1.6-x86_64.AppImage &amp;amp;&amp;amp; ./fits-viewer-1.6-x86_64.AppImage&lt;/code&gt; (or let Start View fetch it)&lt;/li&gt;
+&lt;li&gt;One file: &lt;code&gt;gh release download v1.6 -R ArkadiuszRaj/FITS-View-release -p &#39;&amp;lt;file&amp;gt;&#39;&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;</content>
+    <author>
+      <name>ArkadiuszRaj</name>
+    </author>
+    <media:thumbnail height="30" width="30" url="https://avatars.githubusercontent.com/u/16072469?s=60&amp;v=4"/>
+  </entry>
+</feed>

@@ -5,8 +5,9 @@
 // Start View (CAD View, PDF View, FITS View, …): a viewer used without Start View updates too.
 //
 // The latest release is looked for in <repository>-release (public, no token needed: where
-// tools/mk_release.sh publishes), else in the repository itself (private: GITHUB_TOKEN,
-// GH_TOKEN or `gh auth token`). When it is newer than this one and there is a package for the
+// tools/mk_release.sh publishes), read from GitHub's web pages as a person reads them (web.ts:
+// not api.github.com, whose 60 questions an hour per address run out), else in the repository
+// itself (private: the API with GITHUB_TOKEN, GH_TOKEN or `gh auth token`). When it is newer than this one and there is a package for the
 // way this one was installed, the page offers it; fetched on a click, checked against the
 // SHA-256 of the release notes, installed, then "start the new version" runs it with the same
 // arguments (a new window on the same files) and this one stops (Windows: at once, no click,
@@ -33,9 +34,9 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
 import type { FastifyInstance } from "fastify";
+import { OWNER, type WebKept, fetchWebAsset, webLatest } from "./web.js";
 
 const API = "https://api.github.com";
-const OWNER = "ArkadiuszRaj";
 
 export interface UpgradeOptions {
   /** the command: fits-viewer */
@@ -55,9 +56,12 @@ export interface UpgradeOptions {
 export type Install = "appimage" | "deb" | "windows" | "mac" | "other";
 
 interface Asset {
-  id: number;
+  /** of the API (a private repository): fetched by it with the token */
+  id?: number;
   name: string;
   size: number;
+  /** of the web (<repository>-release): fetched from it without a token */
+  url?: string;
 }
 interface Rel {
   repo: string;
@@ -98,7 +102,7 @@ export interface LatestRelease {
 
 /** what registerUpgrade gives the rest of the server */
 export interface Upgrade {
-  /** the latest release (GitHub asked once a run, as for the offer; when the checks are off, at the first call) */
+  /** the latest release (GitHub asked at the start, as for the offer, its answer believed a while; when the checks are off, at the first call) */
   latest: () => Promise<LatestRelease | undefined>;
 }
 
@@ -203,30 +207,32 @@ const headers = (t?: string): Record<string, string> => ({
   ...(t ? { Authorization: `Bearer ${t}` } : {}),
 });
 
-/** a 404 (no release, no <repo>-release) is believed this long: it costs a question, a 304 does not */
+/** a 404 of the API (no release of the private repository) is believed this long */
 const MISSING_MS = 60 * 60000;
 
 interface Asked {
-  /** the answers by address with their ETag: an unchanged one (304) is not counted by GitHub */
+  /** what the web said of <repository>-release, and when (web.ts) */
+  web?: Record<string, WebKept>;
+  /** the API's answers by address with their ETag: an unchanged one (304) is not counted by GitHub */
   known?: Record<string, { etag: string; rel: Rel }>;
-  /** the addresses without a release, and when */
+  /** the API's addresses without a release, and when */
   missing?: Record<string, number>;
-  /** GitHub's limit without a token reached: nothing asked without one before this */
-  pausedUntil?: number;
   /** GitHub's limit of the token reached (5000 an hour): nothing asked with it before this */
   pausedToken?: number;
 }
 
 /**
- * the latest release: of <repo>-release (public, no token), else of the repository itself, asked
- * only with a token (private: without one it is never seen); GitHub's answers kept in `file`
- * between runs (60 questions an hour per address without a token, shared by every program)
+ * the latest release: of <repo>-release, read from GitHub's web pages (public, no token, no
+ * limit of questions), else of the repository itself by the API, asked only with a token
+ * (private: without one it is never seen); the answers kept in `file` between runs, the web's
+ * believed for FRESH_MS of web.ts unless `force`
  */
 export async function latestRelease(
   repo: string,
   file?: string,
   f: typeof fetch = fetch,
   tokenOf: () => Promise<string | undefined> = token,
+  force = false,
 ): Promise<Rel | undefined> {
   let kept: Asked = {};
   try {
@@ -234,66 +240,56 @@ export async function latestRelease(
   } catch {
     // none yet
   }
+  const web = kept.web ?? {};
   const known = kept.known ?? {};
   const missing = kept.missing ?? {};
   const keep = () => {
     if (!file) return;
     try {
       mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file + ".tmp", JSON.stringify({ known, missing, pausedUntil: kept.pausedUntil, pausedToken: kept.pausedToken } satisfies Asked));
+      writeFileSync(file + ".tmp", JSON.stringify({ web, known, missing, pausedToken: kept.pausedToken } satisfies Asked));
       renameSync(file + ".tmp", file);
     } catch {
       // only a cache
     }
   };
-  // the pause is per kind: the limit without a token (60 an hour per address) does not stop the
-  // questions asked with one (5000 an hour), nor the other way round
-  const anonPaused = (kept.pausedUntil ?? 0) > Date.now();
-  const tokenPaused = (kept.pausedToken ?? 0) > Date.now();
-  let paused = false;
-  for (const where of [`${repo}-release`, repo]) {
-    // <repo>-release without a token; while that limit lasts, with the token when there is one
-    let t: string | undefined;
-    if (where === repo || anonPaused) {
-      t = tokenPaused ? undefined : await tokenOf();
-      if (!t) {
-        paused ||= tokenPaused || (where !== repo && anonPaused);
-        if (where === repo) break;
-        continue;
-      }
-    }
-    const url = `${API}/repos/${OWNER}/${where}/releases/latest`;
-    if (Date.now() - (missing[url] ?? 0) < MISSING_MS) continue;
-    const h = headers(t);
-    const k = known[url];
-    if (k) h["If-None-Match"] = k.etag;
-    const r = await f(url, { headers: h, signal: AbortSignal.timeout(8000) });
-    if (r.status === 304 && k) return k.rel;
-    if (r.status === 404) {
-      missing[url] = Date.now();
-      delete known[url];
-      keep();
-      continue;
-    }
-    if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") {
-      const until = Number(r.headers.get("x-ratelimit-reset") ?? 0) * 1000 || Date.now() + 15 * 60000;
-      if (t) kept.pausedToken = until;
-      else kept.pausedUntil = until;
-      keep();
-      throw new Error(t ? "GitHub: the limit of questions of the token, for now" : "GitHub: the limit of questions without a token, for now");
-    }
-    if (!r.ok) throw new Error(`GitHub: ${r.status} ${r.statusText}`);
-    const j = (await r.json()) as { tag_name: string; html_url: string; body?: string; assets?: Asset[] };
-    const rel: Rel = { repo: where, tag: j.tag_name, url: j.html_url, notes: j.body ?? "", assets: (j.assets ?? []).map(({ id, name, size }) => ({ id, name, size })) };
-    const etag = r.headers.get("etag");
-    if (etag) known[url] = { etag, rel };
-    delete missing[url];
+  let pub: Rel | null;
+  try {
+    pub = await webLatest(`${repo}-release`, web, { force, f });
+  } finally {
     keep();
-    return rel;
   }
-  // nothing found, but not everything could be asked: not "no release", only "not now"
-  if (paused) throw new Error("GitHub: the limit of questions without a token, for now");
-  return undefined;
+  if (pub) return pub;
+  // the private repository: the API, with a token only
+  if ((kept.pausedToken ?? 0) > Date.now()) throw new Error("GitHub: the limit of questions of the token, for now");
+  const t = await tokenOf();
+  if (!t) return undefined;
+  const url = `${API}/repos/${OWNER}/${repo}/releases/latest`;
+  if (!force && Date.now() - (missing[url] ?? 0) < MISSING_MS) return undefined;
+  const h = headers(t);
+  const k = known[url];
+  if (k) h["If-None-Match"] = k.etag;
+  const r = await f(url, { headers: h, signal: AbortSignal.timeout(8000) });
+  if (r.status === 304 && k) return k.rel;
+  if (r.status === 404) {
+    missing[url] = Date.now();
+    delete known[url];
+    keep();
+    return undefined;
+  }
+  if ((r.status === 403 || r.status === 429) && r.headers.get("x-ratelimit-remaining") === "0") {
+    kept.pausedToken = Number(r.headers.get("x-ratelimit-reset") ?? 0) * 1000 || Date.now() + 15 * 60000;
+    keep();
+    throw new Error("GitHub: the limit of questions of the token, for now");
+  }
+  if (!r.ok) throw new Error(`GitHub: ${r.status} ${r.statusText}`);
+  const j = (await r.json()) as { tag_name: string; html_url: string; body?: string; assets?: { id: number; name: string; size: number }[] };
+  const rel: Rel = { repo, tag: j.tag_name, url: j.html_url, notes: j.body ?? "", assets: (j.assets ?? []).map(({ id, name, size }) => ({ id, name, size })) };
+  const etag = r.headers.get("etag");
+  if (etag) known[url] = { etag, rel };
+  delete missing[url];
+  keep();
+  return rel;
 }
 
 /**
@@ -347,12 +343,13 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
   let rel: Rel | undefined;
   let at = 0;
   let loading: Promise<void> | undefined;
-  const look = (force = false) => {
+  // force: even with the checks off; ask: past the web's answer believed a while (⟳)
+  const look = (force = false, ask = force) => {
     if (settings().check === false && !force) return Promise.resolve();
-    // once a run (GitHub's limit without a token is 60 questions an hour per address); again
-    // only when asked (the box, the settings)
+    // once a run, the web's answer of an earlier run believed a while (web.ts); again only when
+    // asked (the box, the settings): then GitHub at once
     if (!force && at) return Promise.resolve();
-    loading ??= latestRelease(o.repo, path.join(o.cache, "upgrade-release.json"))
+    loading ??= latestRelease(o.repo, path.join(o.cache, "upgrade-release.json"), fetch, token, ask)
       .then((r) => {
         rel = r;
       })
@@ -396,7 +393,7 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
     progress = { done: 0, total: asset.size };
     mkdirSync(dir, { recursive: true });
     const part = path.join(dir, name + ".part");
-    const t = r.repo === o.repo ? await token() : undefined;
+    const t = asset.id !== undefined ? await token() : undefined;
     // a connection that went silent (a sleep, a network gone) would leave the fetch "under way"
     // for good, and the page could not ask again: given up after a while without a byte
     const ctl = new AbortController();
@@ -408,8 +405,11 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
     };
     alive();
     try {
-      // GitHub redirects to its storage; fetch drops the token there
-      const res = await fetch(`${API}/repos/${OWNER}/${r.repo}/releases/assets/${asset.id}`, { headers: { ...headers(t), Accept: "application/octet-stream" }, signal: ctl.signal });
+      // <repository>-release: its address on the web, no token; the private repository: by the
+      // API with the token. GitHub redirects to its storage; fetch drops the token there
+      const res = asset.url
+        ? await fetchWebAsset(asset.url, ctl.signal)
+        : await fetch(`${API}/repos/${OWNER}/${r.repo}/releases/assets/${asset.id}`, { headers: { ...headers(t), Accept: "application/octet-stream" }, signal: ctl.signal });
       if (!res.ok || !res.body) throw new Error(`GitHub: ${res.status} ${res.statusText}`);
       const hash = createHash("sha256");
       const p = progress;
@@ -556,8 +556,8 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
 
   return {
     latest: async () => {
-      // Help › About asked: GitHub once, even with the checks off (an ETag answer costs nothing)
-      await look(!at);
+      // Help › About asked: GitHub once, even with the checks off (the web's answer believed a while)
+      await look(!at, false);
       if (!rel) return undefined;
       const s = state();
       return { tag: rel.tag, version: rel.tag.replace(/^v/, ""), url: rel.url, notes: rel.notes, installable: s.installable };

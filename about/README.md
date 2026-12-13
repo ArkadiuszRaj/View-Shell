@@ -17,7 +17,8 @@ The window shows, in Polish or English (the page's language):
   `LICENSE.txt` of View-Shell; a program of its own license, docs/about.json `license`, has
   that license's), with its full text (opened in the window);
 - the latest version on GitHub (`<repository>-release`, asked the way `upgrade/` asks: the same
-  `latestRelease`, the same ETag cache `<cache>/upgrade-release.json`), and when it is newer
+  `latestRelease`, from GitHub's web pages, not its API, the same cache
+  `<cache>/upgrade-release.json`), and when it is newer
   the program's update action and what changed in it (the "Zmiany / Changes" list of its
   release notes, written by `tools/mk_release.sh`);
 - what changed in this version: a short list from the subjects of the commits since the
@@ -91,8 +92,8 @@ registerAbout(app, { version: version(), root: packageRoot(here), latest: upgrad
 
 One build serving two programs (Start View and SELstart): `name` gives the name shown.
 
-Without `upgrade/` (SELect): `registerAbout(app, { version, root, cache })` asks GitHub with
-the same `latestRelease`; Start View gives its own `latest` (its releases.ts).
+Without `upgrade/` (SELect): `registerAbout(app, { version, root, cache })` looks on GitHub
+with the same `latestRelease`; Start View gives its own `latest` (its releases.ts).
 
 Client, the command `help.about` (menu Help › About …):
 
