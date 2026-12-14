@@ -294,7 +294,7 @@ s = re.sub(r'(<img src=")([^"]+)(")', there, s)
 s = re.sub(r"(!\[[^\]]*\]\()([^)\s]+)(\))", there, s)
 open(sys.argv[3], "w").write("".join(i + "\n" for i in dict.fromkeys(images)))
 s = re.sub(r"\n[^\n]*\(DEVELOPMENT\.md\)[^\n]*\n", "\n", s)
-s = re.sub(r"\[([^\]]+)\]\((?!https?://|LICENSE\))[^)]+\)", r"\1", s)
+s = re.sub(r"(?<!!)\[([^\]]+)\]\((?!https?://|LICENSE\))[^)]+\)", r"\1", s)  # links, not images
 # the license: the family's freeware, or the program's own (OWN_LICENSE), its text beside the
 # README there (LICENSE)
 import os
