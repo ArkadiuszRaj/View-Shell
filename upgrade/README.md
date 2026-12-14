@@ -14,8 +14,10 @@ the text `tools/mk_release.sh` wrote), the files are the rows of that table, fet
 `releases/download/<tag>/<file>`. Not api.github.com: its 60 questions an hour per address without
 a token are shared by every program and every computer behind the same router, and once spent no
 update was seen; the pages have no such limit. The web's answers are kept in
-`<cache>/upgrade-release.json` (`web`) and believed for 12 minutes (`FRESH_MS`); "Look for a new
-version" asks at once; the feed's ETag is sent back. Only when there is no `<repository>-release`
+`<cache>/upgrade-release.json` (`web`) and believed for 4 minutes (`FRESH_MS`). A running program
+looks at the start and then every 5 minutes (`CHECK_MS`), and its page asks its server as often,
+so a program left open sees a new release too; "Look for a new version" and Help › About's
+**Check for updates** ask at once; the feed's ETag is sent back. Only when there is no `<repository>-release`
 (a 404) the repository itself is asked, by the API and only with a token (GITHUB_TOKEN, GH_TOKEN,
 `gh auth token`): its answers kept there with their ETag, the token's limit (5000 an hour) kept as
 `pausedToken`. A newer one is offered in a box at the bottom right (Upgrade, Later,
@@ -46,8 +48,8 @@ import { mountUpgrade } from "../view-shell/upgrade/client/upgrade";
 mountUpgrade("CAD View", { headers, unsaved: () => hasUnsaved() });
 ```
 
-`registerUpgrade` returns `{ latest }`: the latest release (asked once a run, as for the offer),
-for Help › About (`about/server/about.ts`: `registerAbout(app, { …, latest: upgrade.latest })`).
+`registerUpgrade` returns `{ latest }`: the latest release (the one of the offer; `latest(true)`:
+GitHub at once, About's Check for updates), for Help › About (`about/server/about.ts`: `registerAbout(app, { …, latest: upgrade.latest })`).
 The box also answers About's update action, the event `view-shell:upgrade` (`UPGRADE_EVENT`):
 it shows the release, even a skipped one, and installs an installable one at once.
 

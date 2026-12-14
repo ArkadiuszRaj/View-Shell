@@ -81,6 +81,9 @@ const CSS = `
 .upgrade-box .upgrade-err{color:var(--error,#ff8a80);margin-top:6px}
 `;
 
+/** how often the page asks the server again: the server looks at GitHub every 5 minutes */
+const POLL_MS = 5 * 60000;
+
 /** the event of Help › About's update action (shell/About.tsx sends it) */
 export const UPGRADE_EVENT = "view-shell:upgrade";
 
@@ -181,6 +184,8 @@ export function mountUpgrade(name: string, opts: { headers?: Record<string, stri
     // fetched for Windows, waiting for the files to be saved
     else if (p?.ready && p.onRestart && !going) timer = setTimeout(() => void poll(), 1000);
     else if (!st?.latest && again < 6) timer = setTimeout(() => void poll(again + 1), 5000);
+    // then as often as the server looks (CHECK_MS of upgrade/server): a new release while it is open
+    else timer = setTimeout(() => void poll(), POLL_MS);
   };
   const start = async () => {
     busy = true;

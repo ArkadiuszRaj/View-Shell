@@ -20,7 +20,9 @@ The window shows, in Polish or English (the page's language):
   `latestRelease`, from GitHub's web pages, not its API, the same cache
   `<cache>/upgrade-release.json`), and when it is newer
   the program's update action and what changed in it (the "Zmiany / Changes" list of its
-  release notes, written by `tools/mk_release.sh`);
+  release notes, written by `tools/mk_release.sh`); the button **Check for updates** / **Sprawdź
+  aktualizacje** asks GitHub at once (`GET /api/about?check=1`, the program's `latest(true)`),
+  besides the program's own check every 5 minutes;
 - what changed in this version: a short list from the subjects of the commits since the
   previous tag.
 

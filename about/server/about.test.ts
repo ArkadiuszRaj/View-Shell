@@ -76,6 +76,15 @@ describe("Help › About, the server", () => {
     expect(asked).toBe(1);
   });
 
+  test("?check=1 (Check for updates) asks GitHub at once: latest(true)", async () => {
+    const f = Fastify();
+    const forced: boolean[] = [];
+    registerAbout(f, { version: "1.6", root: app(META), latest: async (force) => (forced.push(!!force), { tag: "v1.7", version: "1.7", url: "" }) });
+    await f.inject("/api/about");
+    await f.inject("/api/about?check=1");
+    expect(forced).toEqual([false, true]);
+  });
+
   test("no license file: no text to open; not built: docs/about.json, no changes", async () => {
     const root = app(null, false);
     mkdirSync(path.join(root, "docs"));

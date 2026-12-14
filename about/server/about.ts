@@ -74,7 +74,8 @@ export interface AboutOptions {
   /** the folder of package.json (packageRoot(here)): dist/about.json, docs/about.json */
   root: string;
   /** the latest release: registerUpgrade's `latest`, or the program's own (Start View) */
-  latest?: () => Promise<LatestRelease | undefined>;
+  /** force: Check for updates, GitHub asked at once */
+  latest?: (force?: boolean) => Promise<LatestRelease | undefined>;
   /** without `latest`: the cache folder, GitHub asked as upgrade/ asks (its upgrade-release.json) */
   cache?: string;
   /** the name shown, when one build serves two programs (Start View and SELstart); default docs/about.json's */
@@ -140,19 +141,20 @@ export function registerAbout(app: FastifyInstance, o: AboutOptions): void {
   const latest =
     o.latest ??
     (o.cache && meta.repo
-      ? async () => {
-          const r = await latestRelease(meta.repo!, path.join(o.cache!, "upgrade-release.json"));
+      ? async (force = false) => {
+          const r = await latestRelease(meta.repo!, path.join(o.cache!, "upgrade-release.json"), fetch, undefined, force);
           return r ? { tag: r.tag, version: r.tag.replace(/^v/, ""), url: r.url, notes: r.notes } : undefined;
         }
       : undefined);
 
-  // ?github=0: at once, without the latest release (the page asks again for it)
-  app.get<{ Querystring: { github?: string } }>("/api/about", async (req): Promise<AboutState> => {
+  // ?github=0: at once, without the latest release (the page asks again for it); ?check=1: Check
+  // for updates, GitHub asked at once
+  app.get<{ Querystring: { github?: string; check?: string } }>("/api/about", async (req): Promise<AboutState> => {
     let rel: LatestRelease | undefined;
     if (latest && req.query?.github !== "0") {
       let timer: NodeJS.Timeout | undefined;
       rel = await Promise.race([
-        latest().catch(() => undefined),
+        latest(req.query?.check === "1").catch(() => undefined),
         new Promise<undefined>((resolve) => (timer = setTimeout(() => resolve(undefined), o.wait ?? 5000))),
       ]);
       clearTimeout(timer);

@@ -207,6 +207,9 @@ const headers = (t?: string): Record<string, string> => ({
   ...(t ? { Authorization: `Bearer ${t}` } : {}),
 });
 
+/** a running program looks for a new release this often (GitHub's web pages: no limit of questions) */
+export const CHECK_MS = 5 * 60000;
+
 /** a 404 of the API (no release of the private repository) is believed this long */
 const MISSING_MS = 60 * 60000;
 
@@ -346,9 +349,9 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
   // force: even with the checks off; ask: past the web's answer believed a while (⟳)
   const look = (force = false, ask = force) => {
     if (settings().check === false && !force) return Promise.resolve();
-    // once a run, the web's answer of an earlier run believed a while (web.ts); again only when
-    // asked (the box, the settings): then GitHub at once
-    if (!force && at) return Promise.resolve();
+    // every CHECK_MS (the timer below), the web's answer believed a while (web.ts); at once when
+    // asked (the box, the settings, Help › About's Check for updates)
+    if (!force && at && Date.now() - at < CHECK_MS - 1000) return Promise.resolve();
     loading ??= latestRelease(o.repo, path.join(o.cache, "upgrade-release.json"), fetch, token, ask)
       .then((r) => {
         rel = r;
@@ -362,8 +365,10 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
       });
     return loading;
   };
-  // at the start, in the background: opening the file does not wait for GitHub
+  // at the start, in the background: opening the file does not wait for GitHub; then every
+  // CHECK_MS, so a program left open sees a new release too (the page asks /api/upgrade as often)
   void look();
+  setInterval(() => void look(), CHECK_MS).unref();
 
   let progress: UpgradeState["progress"];
   let restart: (() => void) | undefined;
@@ -555,9 +560,10 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
   });
 
   return {
-    latest: async () => {
+    /** force: Help › About's Check for updates, GitHub at once */
+    latest: async (force = false) => {
       // Help › About asked: GitHub once, even with the checks off (the web's answer believed a while)
-      await look(!at, false);
+      await look(force || !at, force);
       if (!rel) return undefined;
       const s = state();
       return { tag: rel.tag, version: rel.tag.replace(/^v/, ""), url: rel.url, notes: rel.notes, installable: s.installable };

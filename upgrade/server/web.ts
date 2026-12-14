@@ -21,7 +21,8 @@ export const OWNER = "ArkadiuszRaj";
 export const WEB = "https://github.com";
 
 /** the answers believed this long (a forced look asks at once) */
-export const FRESH_MS = 12 * 60000;
+/** under CHECK_MS of upgrade.ts: every check of a running program asks GitHub (the web pages: no limit of questions) */
+export const FRESH_MS = 4 * 60000;
 
 export interface WebAsset {
   name: string;

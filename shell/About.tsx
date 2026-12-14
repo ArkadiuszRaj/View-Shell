@@ -59,7 +59,9 @@ export const ABOUT_TEXTS = {
     licenseHide: "Ukryj tekst licencji",
     github: "Na GitHubie",
     checking: "sprawdzam…",
-    unknown: "nie udało się sprawdzić (brak sieci albo limit zapytań GitHuba)",
+    unknown: "nie udało się sprawdzić (brak sieci albo GitHub nie odpowiada)",
+    check: "Sprawdź aktualizacje",
+    checkT: "Zapytaj GitHuba teraz o najnowsze wydanie (program sprawdza też sam co 5 minut)",
     current: (v: string) => `${v}: masz najnowszą wersję`,
     older: (v: string) => `${v}: masz nowszą wersję`,
     newer: (v: string) => `${v}: jest nowsza wersja`,
@@ -84,7 +86,9 @@ export const ABOUT_TEXTS = {
     licenseHide: "Hide the text of the license",
     github: "On GitHub",
     checking: "checking…",
-    unknown: "could not be checked (no network, or GitHub's limit of questions)",
+    unknown: "could not be checked (no network, or GitHub does not answer)",
+    check: "Check for updates",
+    checkT: "Ask GitHub for the latest release now (the program also checks by itself every 5 minutes)",
     current: (v: string) => `${v}: you have the latest version`,
     older: (v: string) => `${v}: yours is newer`,
     newer: (v: string) => `${v}: a newer version is out`,
@@ -142,6 +146,21 @@ export function About(props: { onClose: () => void; logo?: ReactNode; lang?: str
   const box = useRef<HTMLDivElement>(null);
   const lang = aboutLang(props.lang);
   const t = ABOUT_TEXTS[lang];
+
+  // the page still shown (Check for updates answers after a close)
+  const live = useRef(true);
+  useEffect(() => () => void (live.current = false), []);
+  const check = () => {
+    setGithub("wait");
+    fetch("/api/about?check=1", { headers })
+      .then((r) => (r.ok ? (r.json() as Promise<AboutData>) : null))
+      .then((d) => {
+        if (!live.current) return;
+        if (d) setData(d);
+        setGithub("done");
+      })
+      .catch(() => live.current && setGithub("done"));
+  };
 
   useEffect(() => {
     let live = true;
@@ -244,6 +263,11 @@ export function About(props: { onClose: () => void; logo?: ReactNode; lang?: str
                     </a>
                   </>
                 )}
+              </p>
+              <p>
+                <button className="about-check" title={t.checkT} disabled={github === "wait"} onClick={check}>
+                  {t.check}
+                </button>
               </p>
               {l && gh === "newer" && (
                 <>
