@@ -41,10 +41,11 @@
 #   3. `make packages` ($RELEASE_TARGETS) into artefacts/release-TAG/: the gate is in it (every package needs
 #      `make test`: the type check and the tests), then .deb, AppImage, Windows zip and
 #      installer, whatever the repository builds.
-#   3b. When the Makefile has a target `manual` (make -n manual works): the manual as PDFs
-#      into the same folder, the version of TAG on their cover; published with the packages
-#      under their own names, without the version (releases/latest/download/<name>.pdf stays
-#      a link that works). Without the target nothing changes.
+#   3b. When the program has docs/manual-pdf.json (or its Makefile a target `manual`): the
+#      manual as PDFs (tools/manual_pdf.py --all, every language of the config) into the
+#      same folder, the version of TAG on their cover; published with the packages under
+#      their own names, without the version (releases/latest/download/<name>.pdf stays
+#      a link that works). Without either nothing changes.
 #   4. Release notes (commit, gate, the packages with their SHA-256, how to install them, the
 #      changes since the last tag in short, "## Zmiany / Changes", which Help › About of an older
 #      version shows of this one): the text of the GitHub Release. The table of the packages
@@ -71,7 +72,7 @@ while [[ $# -gt 0 ]]; do
         --dry-run)    DRY_RUN=1; shift ;;
         --draft)      DRAFT=1; shift ;;
         --no-publish) PUBLISH=0; shift ;;
-        --help|-h)    sed -n '2,64p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --help|-h)    sed -n '2,65p' "${BASH_SOURCE[0]}"; exit 0 ;;
         -*)           echo "unknown flag: $1" >&2; exit 2 ;;
         *)            break ;;
     esac
@@ -178,17 +179,25 @@ for f in "${FILES[@]}"; do
     [[ $DRY_RUN -eq 1 || "$f" == *"$VERSION"* ]] || die "$f does not carry the version $VERSION (git describe saw another tag?)"
 done
 
-# --- 3b. the manual as PDFs, where the Makefile makes them -------------------------------
+# --- 3b. the manual as PDFs, where the program has one ----------------------------------
+# docs/manual-pdf.json is enough: View-Shell's manual_pdf.py makes every language of it. A
+# Makefile's own target `manual` (older programs) is used instead when there is one.
 MANUALS=()
-if make -n manual > /dev/null 2>&1; then
-    say "make manual -> $OUT ..."
+if make -n manual > /dev/null 2>&1 || [[ -f docs/manual-pdf.json ]]; then
     rm -f "$OUT"/*.pdf
-    if ! make --no-print-directory manual DIST="$OUT" VERSION="${TAG#v}" >> "$OUT/make.log" 2>&1; then
+    if make -n manual > /dev/null 2>&1; then
+        say "make manual -> $OUT ..."
+        MAKE_MANUAL=(make --no-print-directory manual DIST="$OUT" VERSION="${TAG#v}")
+    else
+        say "manual_pdf.py --all (docs/manual-pdf.json) -> $OUT ..."
+        MAKE_MANUAL=(python3 "$SHELL_DIR/tools/manual_pdf.py" . --all --outdir "$OUT" --version "${TAG#v}")
+    fi
+    if ! "${MAKE_MANUAL[@]}" >> "$OUT/make.log" 2>&1; then
         tail -20 "$OUT/make.log" >&2
-        die "make manual FAILED -- no release"
+        die "the manual FAILED (${MAKE_MANUAL[*]}) -- no release"
     fi
     mapfile -t MANUALS < <(find "$OUT" -maxdepth 1 -type f -name '*.pdf' -printf '%P\n' | sort)
-    [[ ${#MANUALS[@]} -gt 0 ]] || die "make manual produced no PDF in $OUT"
+    [[ ${#MANUALS[@]} -gt 0 ]] || die "the manual produced no PDF in $OUT"
 fi
 
 # --- 4. release notes ------------------------------------------------------------------

@@ -3,6 +3,9 @@
 
     manual_pdf.py ROOT --lang pl|en [--config FILE.json] [--version X.Y] [--output FILE.pdf]
                   [--html FILE.html] [--check]
+    manual_pdf.py ROOT --all [--outdir DIR] [--config FILE.json] [--version X.Y] [--check]
+                  (every language of the config, each into DIR/<file>.pdf: what a release
+                  publishes, src/view-shell/tools/mk_release.sh makes them so)
 
 What the PDF has over the Markdown file: a cover with the version, a table of contents with
 page numbers, numbered chapters and figures, a running head with the chapter, page numbers,
@@ -387,31 +390,18 @@ def readable_share(pdf: Path, words) -> float | None:
     return sum(1 for w in words if w in out) / max(1, len(words))
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("root")
-    ap.add_argument("--lang", choices=sorted(WORDS), default="pl")
-    ap.add_argument("--config", help="the program's texts (default: ROOT/docs/manual-pdf.json)")
-    ap.add_argument("--version", default="", help="the version on the cover, e.g. 1.6 (default: dev)")
-    ap.add_argument("--output", help="the PDF (default: ROOT/artefacts/<file>-<version>.pdf)")
-    ap.add_argument("--html", help="also write the HTML the PDF is made from")
-    ap.add_argument("--check", action="store_true", help="only tell the problems; make no file")
-    args = ap.parse_args()
-    root = Path(args.root).resolve()
-    config = load_config(root, args.config)
-    if args.lang not in config:
-        print(f"the config has no texts for --lang {args.lang}", file=sys.stderr)
-        return 2
-    source = config[args.lang]["source"]
-
-    document, problems, info = build(root, args.lang, config, args.version.strip().removeprefix("v") or "dev")
+def make(root: Path, lang: str, config: dict, version: str, output: str | None, html_out: str | None,
+         check: bool) -> int:
+    """One language's manual: its problems, else its PDF (or only the count with check)."""
+    source = config[lang]["source"]
+    document, problems, info = build(root, lang, config, version)
     for p in problems:
         print(f"{source}: {p}", file=sys.stderr)
     if problems:
         return 1
-    if args.html:
-        Path(args.html).write_text(document, encoding="utf-8")
-    if args.check:
+    if html_out:
+        Path(html_out).write_text(document, encoding="utf-8")
+    if check:
         print(f"{source}: {info['chapters']} chapters, {info['figures']} figures")
         return 0
 
@@ -420,22 +410,58 @@ def main() -> int:
     except ImportError:
         print("WeasyPrint is not installed (python3 -m pip install weasyprint, or the weasyprint package)", file=sys.stderr)
         return 2
-    output = Path(args.output) if args.output else root / "artefacts" / f"{info['file']}-{info['version']}.pdf"
-    output.parent.mkdir(parents=True, exist_ok=True)
+    out = Path(output) if output else root / "artefacts" / f"{info['file']}-{info['version']}.pdf"
+    out.parent.mkdir(parents=True, exist_ok=True)
     split_character_maps()
     rendered = HTML(string=document, base_url=str(root / "docs")).render()
-    rendered.write_pdf(str(output))
+    rendered.write_pdf(str(out))
     # The text must come back out of the file: a manual one cannot search is worth little.
     # the words of the text, not of its style sheet ("position: absolute" is never printed)
     text = re.sub(r"<[^>]+>", " ", re.sub(r"<style\b.*?</style>", " ", document, flags=re.S))
     words = sorted(set(re.findall(r"[^\W\d_]{7,}", text)))[::25]
-    share = readable_share(output, words)
+    share = readable_share(out, words)
     if share is not None and share < 0.9:
-        print(f"{output}: only {share:.0%} of the sampled words can be read out of the PDF", file=sys.stderr)
+        print(f"{out}: only {share:.0%} of the sampled words can be read out of the PDF", file=sys.stderr)
         return 1
-    print(f"{output}: {len(rendered.pages)} pages, {info['chapters']} chapters, {info['figures']} figures, "
-          f"{output.stat().st_size / 1e6:.1f} MB")
+    print(f"{out}: {len(rendered.pages)} pages, {info['chapters']} chapters, {info['figures']} figures, "
+          f"{out.stat().st_size / 1e6:.1f} MB")
     return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("root")
+    ap.add_argument("--lang", choices=sorted(WORDS), default="pl")
+    ap.add_argument("--all", action="store_true",
+                    help="every language of the config, each into OUTDIR/<file>.pdf (no version in the name)")
+    ap.add_argument("--outdir", help="with --all: the folder of the PDFs (default: ROOT/artefacts)")
+    ap.add_argument("--config", help="the program's texts (default: ROOT/docs/manual-pdf.json)")
+    ap.add_argument("--version", default="", help="the version on the cover, e.g. 1.6 (default: dev)")
+    ap.add_argument("--output", help="the PDF (default: ROOT/artefacts/<file>-<version>.pdf)")
+    ap.add_argument("--html", help="also write the HTML the PDF is made from")
+    ap.add_argument("--check", action="store_true", help="only tell the problems; make no file")
+    args = ap.parse_args()
+    root = Path(args.root).resolve()
+    config = load_config(root, args.config)
+    version = args.version.strip().removeprefix("v") or "dev"
+    if args.all:
+        if args.output or args.html:
+            print("--all writes into --outdir; --output and --html are for one --lang", file=sys.stderr)
+            return 2
+        langs = [lang for lang in sorted(WORDS) if lang in config]
+        if not langs:
+            print("the config has texts for no language", file=sys.stderr)
+            return 2
+        outdir = Path(args.outdir) if args.outdir else root / "artefacts"
+        worst = 0
+        for lang in langs:
+            worst = max(worst, make(root, lang, config, version, str(outdir / f"{config[lang]['file']}.pdf"),
+                                    None, args.check))
+        return worst
+    if args.lang not in config:
+        print(f"the config has no texts for --lang {args.lang}", file=sys.stderr)
+        return 2
+    return make(root, args.lang, config, version, args.output, args.html, args.check)
 
 
 if __name__ == "__main__":

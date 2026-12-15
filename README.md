@@ -127,7 +127,13 @@ only by PID. Details: `tools/tm/README.md`.
 ```sh
 python3 src/view-shell/tools/manual_pdf.py . --lang pl --version 1.6 --output artefacts/App-podrecznik.pdf
 python3 src/view-shell/tools/manual_pdf.py . --lang en --check     # only the problems, no file
+python3 src/view-shell/tools/manual_pdf.py . --all --outdir artefacts   # every language, <file>.pdf
 ```
+
+A release needs nothing more than `docs/manual-pdf.json`: `tools/mk_release.sh` then makes
+the PDFs of every language of it (`--all`, the tag's version on the cover) and publishes them
+with the packages, as `releases/latest/download/<file>.pdf`. A program's own Makefile target
+`manual` is not needed (where one is, the script uses it instead).
 
 A cover with the logo, the name and the version, a table of contents with page numbers,
 numbered chapters (a number the heading already has is kept) and figures (a picture alone in a
