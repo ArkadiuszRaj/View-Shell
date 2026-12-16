@@ -9,7 +9,7 @@
 # Usage:  tools/mk_release.sh [--dry-run] [--draft] [--no-publish] TAG
 #
 #   TAG           v<x.y[.z]>, e.g. v0.3 (the version of the packages: 0.3)
-#   --dry-run     build everything and write RELEASE.md into artefacts/release-TAG/, but
+#   --dry-run     build everything and write RELEASE.md into the folder of the release, but
 #                 keep no tag and publish nothing; a dirty tree is allowed (said out loud:
 #                 such packages match no commit)
 #   --draft       publish the GitHub Release as a draft
@@ -38,7 +38,7 @@
 #      MinGW-w64 and NSIS when the repository has a Windows package.
 #   2. The tag, local for now: the packages take their version from it (git describe in
 #      packaging/package.sh), so they say 0.3, not 0.2+5.gab0a886.
-#   3. `make packages` ($RELEASE_TARGETS) into artefacts/release-TAG/: the gate is in it (every package needs
+#   3. `make packages` ($RELEASE_TARGETS) into the folder of the release: the gate is in it (every package needs
 #      `make test`: the type check and the tests), then .deb, AppImage, Windows zip and
 #      installer, whatever the repository builds.
 #   3b. When the program has docs/manual-pdf.json (or its Makefile a target `manual`): the
@@ -63,8 +63,11 @@
 # token (build-token, ~/.local/bin, when it is there; `build-token status`), taken here unless the
 # caller holds it (BUILD_TOKEN), named after the repository (view-launcher, cad-view, ...); its
 # tmpfs directory BUILD_TMP (/dev/shm/build/<name>) is where packaging/package.sh keeps its
-# stages, so the SSD of the repositories gets only the packages. Its temperature is watched: the
-# build stops at 67 °C and goes on at 62 °C.
+# stages, and the folder of the release is there too ($BUILD_TMP/release-TAG, else
+# artefacts/release-TAG/; with --no-publish always artefacts/release-TAG/, kept for a later
+# publish): the packages go from RAM to GitHub, the SSD of the repositories is written only for
+# what changed in the sources (the SSD heated past its limit also after a build, writing the
+# packages back). Its temperature is watched: the build stops at 67 °C and goes on at 62 °C.
 #
 # The release is the GitHub Release: the packages live outside the git history, consumers
 # download one file (gh release download TAG -p '<file>'), Start View its AppImage or zip.
@@ -80,7 +83,7 @@ while [[ $# -gt 0 ]]; do
         --dry-run)    DRY_RUN=1; shift ;;
         --draft)      DRAFT=1; shift ;;
         --no-publish) PUBLISH=0; shift ;;
-        --help|-h)    sed -n '2,72p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --help|-h)    sed -n '2,75p' "${BASH_SOURCE[0]}"; exit 0 ;;
         -*)           echo "unknown flag: $1" >&2; exit 2 ;;
         *)            break ;;
     esac
@@ -173,6 +176,7 @@ CHANGES=$(node "$SHELL_DIR/tools/about.mjs" "$REPO_ROOT" --md --tag "$TAG") || d
 
 # --- 3. the packages, the gate on the way --------------------------------------------------
 OUT="$REPO_ROOT/artefacts/release-${TAG}"
+[[ -z "${BUILD_TMP:-}" || $PUBLISH -eq 0 ]] || OUT="$BUILD_TMP/release-${TAG}"
 rm -rf "$OUT"; mkdir -p "$OUT"
 read -ra TARGETS <<< "${RELEASE_TARGETS:-packages}"
 say "make ${TARGETS[*]} (the gate: make test) -> $OUT ..."

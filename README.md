@@ -76,14 +76,15 @@ tools/mk_release.sh --dry-run v1.7
 ```
 
 One script for the family (it was a copy in every repository): the tag, `make packages` (the
-gate `make test` in it) into `artefacts/release-TAG/`, the manual's PDFs where the Makefile has
+gate `make test` in it) into the folder of the release, the manual's PDFs where the Makefile has
 `manual`, the notes (the table `| \`file\` | size | \`sha-256\` |` that upgrade/ checks a
 package against, how to install, the manual, "Zmiany / Changes": `tools/about.mjs --md`),
 published in `<repository>-release` when it exists, its README and images written there.
 The whole release holds the machine's build token (`build-token`, when it is there: one heavy
 build at a time, the SSD's temperature watched), named after the repository; the program's
 `packaging/package.sh` keeps its stages in the token's tmpfs directory (`BUILD_TMP`,
-`/dev/shm/build/<name>`), so only the packages are written to the SSD.
+`/dev/shm/build/<name>`), and so is the folder of the release (`$BUILD_TMP/release-TAG`; with
+`--no-publish` `artefacts/release-TAG/`): the packages go from RAM to GitHub, not through the SSD.
 `--help` says the rest. A program's `tools/mk_release.sh` is three lines:
 
 ```sh
