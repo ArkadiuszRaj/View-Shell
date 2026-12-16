@@ -475,7 +475,17 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
       // the program itself), detached (a child that is not ends with this process on Windows),
       // a program without a console: nothing shows but the new version
       const exe = path.resolve(o.root, "..", "..", `${o.id}.exe`);
-      const helper = path.join(dl, `${o.id}-upgrade.exe`);
+      // a name of its own each time: a helper of an earlier try may still run (waiting for the
+      // processes to end, or its message box left open) and Windows keeps its file locked, so
+      // copying over it failed (EBUSY); the earlier copies go when they can
+      for (const f of readdirSync(dl))
+        if (f.startsWith(`${o.id}-upgrade`) && f.endsWith(".exe"))
+          try {
+            rmSync(path.join(dl, f), { force: true });
+          } catch {
+            // still running: left for the next time
+          }
+      const helper = path.join(dl, `${o.id}-upgrade-${Date.now()}.exe`);
       copyFileSync(exe, helper);
       const launcher = process.env.VIEW_LAUNCHER_PID ?? "0";
       // started before the stop: the window of <id>.exe may close first (the page closes it), and
