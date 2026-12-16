@@ -80,6 +80,10 @@ gate `make test` in it) into `artefacts/release-TAG/`, the manual's PDFs where t
 `manual`, the notes (the table `| \`file\` | size | \`sha-256\` |` that upgrade/ checks a
 package against, how to install, the manual, "Zmiany / Changes": `tools/about.mjs --md`),
 published in `<repository>-release` when it exists, its README and images written there.
+The whole release holds the machine's build token (`build-token`, when it is there: one heavy
+build at a time, the SSD's temperature watched), named after the repository; the program's
+`packaging/package.sh` keeps its stages in the token's tmpfs directory (`BUILD_TMP`,
+`/dev/shm/build/<name>`), so only the packages are written to the SSD.
 `--help` says the rest. A program's `tools/mk_release.sh` is three lines:
 
 ```sh

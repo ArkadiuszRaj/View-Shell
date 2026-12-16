@@ -59,6 +59,13 @@
 #      "GPL-3.0-only", and then the section says that license), the logo and the other images
 #      README.md shows (screenshots: into img/ there), when they changed.
 #
+# One heavy build at a time on this machine, in RAM: the whole release holds the machine's build
+# token (build-token, ~/.local/bin, when it is there; `build-token status`), taken here unless the
+# caller holds it (BUILD_TOKEN), named after the repository (view-launcher, cad-view, ...); its
+# tmpfs directory BUILD_TMP (/dev/shm/build/<name>) is where packaging/package.sh keeps its
+# stages, so the SSD of the repositories gets only the packages. Its temperature is watched: the
+# build stops at 67 °C and goes on at 62 °C.
+#
 # The release is the GitHub Release: the packages live outside the git history, consumers
 # download one file (gh release download TAG -p '<file>'), Start View its AppImage or zip.
 # The workflow of .github is a witness, not the release. The script never modifies the
@@ -66,13 +73,14 @@
 
 set -euo pipefail
 
+ARGS=("$@")
 DRY_RUN=0; DRAFT=0; PUBLISH=1
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run)    DRY_RUN=1; shift ;;
         --draft)      DRAFT=1; shift ;;
         --no-publish) PUBLISH=0; shift ;;
-        --help|-h)    sed -n '2,65p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --help|-h)    sed -n '2,72p' "${BASH_SOURCE[0]}"; exit 0 ;;
         -*)           echo "unknown flag: $1" >&2; exit 2 ;;
         *)            break ;;
     esac
@@ -86,6 +94,9 @@ TAG="$1"
 # View-Shell, where this script and tools/about.mjs are
 SHELL_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 REPO_ROOT=$(git rev-parse --show-toplevel)
+if [[ -z "${BUILD_TOKEN:-}" ]] && command -v build-token > /dev/null; then
+    exec build-token run "$(basename "$REPO_ROOT" | tr '[:upper:]' '[:lower:]')" -- "$SHELL_DIR/tools/mk_release.sh" "${ARGS[@]}"
+fi
 cd "$REPO_ROOT"
 NAME=
 # shellcheck source=/dev/null
