@@ -181,6 +181,6 @@ are not written into the plan's tables.
 ## The SSD's temperature, the package in RAM
 
 The repositories' SSD (sda) overheats. `Session` waits before it starts while the disk is
-`STG_HOT` °C (67) or more, until `STG_COOL` (62), the thresholds of build-token (the disk idles at about 61 °C: a lower one never comes); `python3 stg.py --tempwait` does the same before
+`STG_HOT` °C (75) or more, until `STG_COOL` (65) (the disk idles at 61-64 °C while other sessions work: a lower one may never come); `python3 stg.py --tempwait` does the same before
 a heavy step outside a session (`STG_DISK`: another disk). `stg.local_copy(APP)` copies the package
 once into `/dev/shm/view-tm/app/` so the sessions read it from RAM, not from the SSD.
