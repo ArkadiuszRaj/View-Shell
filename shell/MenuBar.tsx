@@ -122,10 +122,13 @@ export function MenuBar(props: { menus: Menu[]; foldLabel: string; nameRoom?: nu
       if (fold !== folded) setFolded(fold);
     };
     check();
+    // measured again when the row or anything in it changes size, not at every render of the page: the
+    // measure forces the layout of the whole page, some milliseconds a click on one of hundreds of frames
     const ro = new ResizeObserver(check);
     ro.observe(row);
+    for (const c of [...Array.from(row.children), ...Array.from(el.children)]) ro.observe(c);
     return () => ro.disconnect();
-  });
+  }, [folded, labels, props.nameRoom]);
 
   const choose = (e: Item) => {
     if (!e.enabled) return;
