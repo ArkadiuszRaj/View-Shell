@@ -248,8 +248,9 @@ def build(root: Path, lang: str, config: dict, version: str):
         return (f'<figure id="fig-{n}"{tall}><img src="{html.escape(file.resolve().as_uri())}" alt="{alt}"{width}>'
                 f'<figcaption><b>{t["figure"]} {n}.</b> {alt}</figcaption></figure>')
 
-    chapters = re.sub(r"<p>\s*<img ([^>]*?)\s*/?>\s*</p>", figure, chapters)
+    # the introduction first: its pictures come before the chapters' (Fig. 1 on the first page)
     intro = re.sub(r"<p>\s*<img ([^>]*?)\s*/?>\s*</p>", figure, intro)
+    chapters = re.sub(r"<p>\s*<img ([^>]*?)\s*/?>\s*</p>", figure, chapters)
     if re.search(r"<img (?![^>]*file:)", chapters):
         problems.append("a picture inside a line of text (it gets no number and no caption)")
 

@@ -402,6 +402,8 @@
   padding: 3px 6px;
   text-align: left;
   vertical-align: top;
+  /* a long file name (start-view-<version>-win64-setup.exe) breaks: the table stays in the panel */
+  overflow-wrap: anywhere;
 }
 .help pre {
   overflow: auto;

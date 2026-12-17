@@ -19,7 +19,9 @@ type Item = Extract<Entry, { kind: "item" }>;
 function MenuItem(props: { e: Item; onChoose: (e: Item) => void; onEnter?: () => void }) {
   const { e } = props;
   const text = [e.tip, !e.enabled ? e.reason : undefined].filter(Boolean).join(" — ") || undefined;
-  const { bind, tip } = useTip(text);
+  // a held finger: always a tooltip (the name and the key, chapter 11), so lifting it does not run the command
+  const named = `${e.label}${e.shortcut ? ` (${e.shortcut})` : ""}`;
+  const { bind, tip } = useTip(text, text ? `${named} — ${text}` : named);
   return (
     <button
       role={e.checked === undefined ? "menuitem" : e.radio ? "menuitemradio" : "menuitemcheckbox"}

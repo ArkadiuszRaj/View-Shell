@@ -20,10 +20,15 @@ export interface TipBind {
   "aria-describedby"?: string;
 }
 
-/** The handlers for a control and its tooltip (to be put next to it). */
-export function useTip(text: string | undefined): { bind: TipBind; tip: ReactNode } {
+/**
+ * The handlers for a control and its tooltip (to be put next to it). `heldText`: the text for a held
+ * finger when it differs from the resting mouse's (a menu item: its name and key for the finger,
+ * which cannot see them lift; nothing for the mouse, which reads them in the menu)
+ */
+export function useTip(text: string | undefined, heldText?: string): { bind: TipBind; tip: ReactNode } {
   const id = useId();
-  const [at, setAt] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  const holdText = heldText ?? text;
+  const [at, setAt] = useState<{ x: number; y: number; up: boolean; t: string } | null>(null);
   const timer = useRef<number | null>(null);
   const held = useRef(false);
   const el = useRef<HTMLElement | null>(null);
@@ -32,12 +37,12 @@ export function useTip(text: string | undefined): { bind: TipBind; tip: ReactNod
     timer.current = null;
   };
   useEffect(() => clear, []);
-  const show = () => {
+  const show = (t: string) => {
     const r = el.current?.getBoundingClientRect();
     if (!r) return;
     // below the control, or above it near the bottom of the window
     const up = r.bottom + 40 > window.innerHeight;
-    setAt({ x: Math.min(Math.max(r.left + r.width / 2, 8), window.innerWidth - 8), y: up ? r.top - 6 : r.bottom + 6, up });
+    setAt({ x: Math.min(Math.max(r.left + r.width / 2, 8), window.innerWidth - 8), y: up ? r.top - 6 : r.bottom + 6, up, t });
   };
   const later = (ms: number, f: () => void) => {
     clear();
@@ -46,7 +51,7 @@ export function useTip(text: string | undefined): { bind: TipBind; tip: ReactNod
   const bind: TipBind = {
     onPointerEnter: (e) => {
       el.current = e.currentTarget as HTMLElement;
-      if (text && e.pointerType === "mouse") later(HOVER_MS, show);
+      if (text && e.pointerType === "mouse") later(HOVER_MS, () => show(text));
     },
     onPointerLeave: (e) => {
       if (e.pointerType === "mouse") {
@@ -61,10 +66,10 @@ export function useTip(text: string | undefined): { bind: TipBind; tip: ReactNod
       clear();
       setAt(null);
       if (e.pointerType === "mouse") return;
-      if (text)
+      if (holdText)
         later(HOLD_MS, () => {
           held.current = true;
-          show();
+          show(holdText);
         });
     },
     onPointerUp: (e) => {
@@ -90,9 +95,9 @@ export function useTip(text: string | undefined): { bind: TipBind; tip: ReactNod
     "aria-describedby": text ? id : undefined,
   };
   const tip =
-    text && at ? (
+    at ? (
       <span id={id} role="tooltip" className={`tip${at.up ? " up" : ""}`} style={{ left: at.x, top: at.y }}>
-        {text}
+        {at.t}
       </span>
     ) : text ? (
       <span id={id} hidden>
