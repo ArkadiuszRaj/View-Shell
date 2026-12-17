@@ -60,6 +60,27 @@ zawsze. Narzędzia: [README.md](README.md) (przeczytaj w całości przed pierwsz
    robi sam program). Żadnych danych osobowych ani adresów e-mail w zapytaniach i w raportach.
 9. Nie pisz do innych sesji Claude i nie zmieniaj ich plików.
 
+## Temperatura dysku, dane w RAM, przerwy
+
+- Dysk repozytoriów (/media/ssd, sda) się przegrzewa. `Session` sama czeka przed startem, gdy dysk
+  ma ≥63 °C, aż spadnie do 60 °C. Przed cięższym krokiem poza sesją (duży import, kopia, obliczenia)
+  uruchom `python3 View-Shell/tools/tm/stg.py --tempwait`.
+- Pakiet testuj z kopii w RAM: `APP = stg.local_copy(<APP>)` (raz, `/dev/shm/view-tm/app/`).
+  Dane, które test zapisuje, kopiuj do `$RUN/data/` (tylko to, co trzeba); z /media/ssd czytaj
+  tylko to, czego nie ma w kopii.
+- Wiadomość „PAUZA”: dokończ bieżący krok, zapisz `wyniki.md`, zamknij sesję, uruchom
+  `--tempwait`, potem kontynuuj.
+- Na końcu usuń `$RUN/data/`, `$RUN/home/` i inne duże katalogi robocze; zostaw `wyniki.md`,
+  `bledy.md`, `shots/`, `scripts/`.
+
+## Kolejne przebiegi
+
+- Gdy zlecenie podaje poprzedni przebieg, przy każdym wpisie w `bledy.md` dopisz
+  `Historia: nowy | znany <stare ID> (nadal) | regresja (działało w <wersja>)`. Stare skrypty
+  możesz kopiować i przerabiać.
+- Runda sprawdzenia poprawek: `$RUN/verify.md`, przy każdym zgłoszeniu z listy zlecenia
+  `NAPRAWIONY | CZĘŚCIOWO | NADAL`, kroki i zrzut.
+
 ## Wynik pracy
 
 1. `$RUN/wyniki.md`: nagłówek (program, wersja z Pomoc › O programie, system, pakiet, przeglądarka:

@@ -166,3 +166,21 @@ Per case in `wyniki.md`, one line per box:
 `bledy.md`, per finding: id `<GROUP>-n`, the TM case, the weight (krytyczny / poważny / drobny /
 kosmetyczny), the steps (on the repositories' data, not scratch paths), expected vs actual, the
 screenshot. Details: [BRIEF.md](BRIEF.md).
+
+## A run of a program: the agents, the report
+
+The session that runs the tests splits the program's plan (and the shared `TM-WSP-…` cases) into
+groups and starts **one tester agent per group, one after another** (never two at once: the
+lock of `Session` makes a second one wait anyway). Each gets [BRIEF.md](BRIEF.md) with its
+program, package, sections, ports and `$RUN`. The session then merges the groups' `wyniki.md` and
+`bledy.md` into one report, a table of the counts per group and the most important errors first,
+and copies the run (report, `runs/<GROUP>/` with shots and scripts, without data and homes) to
+`<REPO>/artefacts/testy-reczne-<date>-<label>/` (ignored by git), where the user reads it. The dates
+are not written into the plan's tables.
+
+## The SSD's temperature, the package in RAM
+
+The repositories' SSD (sda) overheats. `Session` waits before it starts while the disk is
+`STG_HOT` °C (63) or more, until `STG_COOL` (60); `python3 stg.py --tempwait` does the same before
+a heavy step outside a session (`STG_DISK`: another disk). `stg.local_copy(APP)` copies the package
+once into `/dev/shm/view-tm/app/` so the sessions read it from RAM, not from the SSD.

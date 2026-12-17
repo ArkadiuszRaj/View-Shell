@@ -26,6 +26,8 @@ FAMILY = {
     "url": r"(?:listening on|pc-view [^:]*:)\s+(https?://\S+)",
 }
 DISPLAY = os.environ.get("STG_DISPLAY", ":99")
+# the SSD of the repositories (sda) overheats: a session waits while it is HOT °C or more, until COOL
+HOT, COOL = int(os.environ.get("STG_HOT", 63)), int(os.environ.get("STG_COOL", 60))
 LOCK = os.environ.get("STG_LOCK", os.path.expanduser("~/.cache/view-tm.lock"))
 
 
@@ -36,6 +38,39 @@ def chromium():
     found = glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome"))
     found.sort(key=lambda p: int(re.search(r"chromium-(\d+)", p).group(1)))
     return found[-1] if found else None
+
+
+def disk_temp(dev=os.environ.get("STG_DISK", "sda")):
+    """°C of the disk (drivetemp), None when it has no sensor"""
+    for h in glob.glob("/sys/class/hwmon/hwmon*"):
+        try:
+            if open(h + "/name").read().strip() == "drivetemp" and os.path.exists(f"{h}/device/block/{dev}"):
+                return int(open(h + "/temp1_input").read()) // 1000
+        except OSError:
+            pass
+    return None
+
+
+def tempwait(say=print):
+    """wait while the disk is HOT °C or more, until it is COOL (before a session, before a heavy step)"""
+    t = disk_temp()
+    if t is None or t < HOT:
+        return
+    say(f"tempwait: disk {t} °C >= {HOT}, waiting for {COOL}")
+    while (disk_temp() or 0) > COOL:
+        time.sleep(20)
+    say(f"tempwait: disk {disk_temp()} °C, on")
+
+
+def local_copy(path, run=None):
+    """a copy of a package off the SSD, in RAM (/dev/shm/view-tm/…), once: the sessions read it from there"""
+    d = os.path.join(run or "/dev/shm/view-tm", "app")
+    os.makedirs(d, exist_ok=True)
+    dst = os.path.join(d, os.path.basename(path))
+    if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(path):
+        import shutil
+        shutil.copy2(path, dst)
+    return dst
 
 
 def tm_config(repo=None):
@@ -172,6 +207,7 @@ class Session:
         os.makedirs(os.path.dirname(LOCK), exist_ok=True)
         self._lock = open(LOCK, "w")
         fcntl.flock(self._lock, fcntl.LOCK_EX)
+        tempwait()
         try:
             self._start()
             self._open()
@@ -203,6 +239,10 @@ class Session:
 
 
 if __name__ == "__main__":  # a smoke test: python3 stg.py --port N --out DIR [--repo R] -- APP [ARGS]
+    import sys
+    if sys.argv[1:] == ["--tempwait"]:  # python3 stg.py --tempwait: before a heavy step outside a session
+        tempwait()
+        sys.exit(0)
     import argparse
     a = argparse.ArgumentParser(description="start a View program on Xvfb, take one screenshot")
     a.add_argument("--port", type=int, required=True)
