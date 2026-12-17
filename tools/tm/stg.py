@@ -27,7 +27,7 @@ FAMILY = {
 }
 DISPLAY = os.environ.get("STG_DISPLAY", ":99")
 # the SSD of the repositories (sda) overheats: a session waits while it is HOT °C or more, until COOL
-HOT, COOL = int(os.environ.get("STG_HOT", 63)), int(os.environ.get("STG_COOL", 60))
+HOT, COOL = int(os.environ.get("STG_HOT", 67)), int(os.environ.get("STG_COOL", 62))  # as build-token
 LOCK = os.environ.get("STG_LOCK", os.path.expanduser("~/.cache/view-tm.lock"))
 
 

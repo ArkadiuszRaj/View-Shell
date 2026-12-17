@@ -63,7 +63,7 @@ zawsze. Narzędzia: [README.md](README.md) (przeczytaj w całości przed pierwsz
 ## Temperatura dysku, dane w RAM, przerwy
 
 - Dysk repozytoriów (/media/ssd, sda) się przegrzewa. `Session` sama czeka przed startem, gdy dysk
-  ma ≥63 °C, aż spadnie do 60 °C. Przed cięższym krokiem poza sesją (duży import, kopia, obliczenia)
+  ma ≥67 °C, aż spadnie do 62 °C (progi `build-token`). Przed cięższym krokiem poza sesją (duży import, kopia, obliczenia)
   uruchom `python3 View-Shell/tools/tm/stg.py --tempwait`.
 - Pakiet testuj z kopii w RAM: `APP = stg.local_copy(<APP>)` (raz, `/dev/shm/view-tm/app/`).
   Dane, które test zapisuje, kopiuj do `$RUN/data/` (tylko to, co trzeba); z /media/ssd czytaj
