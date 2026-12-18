@@ -175,6 +175,9 @@
 
 /* ---------- the tooltip (the mouse resting, a finger held) */
 .tip {
+  width: max-content;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   position: fixed;
   transform: translateX(-50%);
   z-index: 90;

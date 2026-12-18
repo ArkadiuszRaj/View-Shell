@@ -5,6 +5,15 @@
 
 import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, type HTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
+function fitTip(tip: HTMLElement | null) {
+  if (!tip) return;
+  const r = tip.getBoundingClientRect();
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - r.width - 8));
+  const top = Math.max(8, Math.min(r.top, window.innerHeight - r.height - 8));
+  tip.style.left = `${left + r.width / 2}px`;
+  tip.style.top = `${top + (tip.classList.contains("up") ? r.height : 0)}px`;
+}
+
 const HOLD_MS = 500;
 const HOVER_MS = 450;
 const LINGER_MS = 1500;
@@ -105,7 +114,7 @@ export function useTip(text: string | undefined, heldText?: string): { bind: Tip
   };
   const tip =
     at ? (
-      <span id={id} role="tooltip" className={`tip${at.up ? " up" : ""}`} style={{ left: at.x, top: at.y }}>
+      <span ref={fitTip} id={id} role="tooltip" className={`tip${at.up ? " up" : ""}`} style={{ left: at.x, top: at.y }}>
         {at.t}
       </span>
     ) : text ? (
@@ -220,6 +229,7 @@ export function holdTitles(): () => void {
     tip.style.left = `${Math.min(Math.max(r.left + r.width / 2, 8), window.innerWidth - 8)}px`;
     tip.style.top = `${up ? r.top - 6 : r.bottom + 6}px`;
     document.body.appendChild(tip);
+    fitTip(tip);
   };
   const down = (e: globalThis.PointerEvent) => {
     clear();
