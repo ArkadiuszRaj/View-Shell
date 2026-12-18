@@ -175,7 +175,6 @@ export const isFKey = (combo: string): boolean => /(^|\+)F\d{1,2}$/.test(combo);
 export function isTextField(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   if (!el || !el.tagName) return false;
-  if (el.tagName === "BUTTON" && el.closest?.(".menubar")) return combo === "Enter" || combo === "Space" || combo === "↓";
   if (el.isContentEditable) return true;
   if (el.tagName === "TEXTAREA") return true;
   if (el.tagName !== "INPUT") return false;
