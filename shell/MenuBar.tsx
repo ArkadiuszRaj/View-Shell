@@ -136,7 +136,14 @@ export function MenuBar(props: { menus: Menu[]; foldLabel: string; nameRoom?: nu
     e.run();
   };
   const onKey = (e: ReactKeyboardEvent) => {
-    if (!open) return;
+    if (!open) {
+      if (e.key === "ArrowDown" && e.target instanceof HTMLButtonElement) {
+        e.preventDefault();
+        e.target.click();
+        requestAnimationFrame(() => bar.current?.querySelector<HTMLButtonElement>(".top-menu button")?.focus());
+      }
+      return;
+    }
     const list = Array.from(bar.current?.querySelectorAll<HTMLButtonElement>(".menu.top-menu > li > button, .menu.top-menu .menu > li > button") ?? []);
     const at = list.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
