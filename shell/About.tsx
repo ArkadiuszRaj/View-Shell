@@ -135,7 +135,7 @@ export function githubState(d: Pick<AboutData, "latest" | "version">): "newer" |
   return l.version.replace(/^v/, "") === d.version.replace(/^v/, "").split("+")[0] ? "current" : "older";
 }
 
-export function About(props: { onClose: () => void; logo?: ReactNode; lang?: string; headers?: Record<string, string>; onUpdate?: () => void; children?: ReactNode }) {
+export function About(props: { translateChange?: (text: string) => string; onClose: () => void; logo?: ReactNode; lang?: string; headers?: Record<string, string>; onUpdate?: () => void; children?: ReactNode }) {
   const { onClose } = props;
   // the headers of the first render: a new object at every render of the program asks nothing again
   const headers = useRef(props.headers).current;
@@ -283,7 +283,7 @@ export function About(props: { onClose: () => void; logo?: ReactNode; lang?: str
                       <h4>{t.newIn(l.version)}</h4>
                       <ul className="about-changes">
                         {l.changes.map((c, i) => (
-                          <li key={i}>{c}</li>
+                          <li key={i}>{props.translateChange?.(c) ?? c}</li>
                         ))}
                       </ul>
                     </>
@@ -298,7 +298,7 @@ export function About(props: { onClose: () => void; logo?: ReactNode; lang?: str
               {data.changes.items.length ? (
                 <ul className="about-changes">
                   {data.changes.items.map((c, i) => (
-                    <li key={i}>{c}</li>
+                    <li key={i}>{props.translateChange?.(c) ?? c}</li>
                   ))}
                 </ul>
               ) : (
