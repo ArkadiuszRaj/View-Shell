@@ -415,6 +415,12 @@ def make(root: Path, lang: str, config: dict, version: str, output: str | None, 
     out.parent.mkdir(parents=True, exist_ok=True)
     split_character_maps()
     rendered = HTML(string=document, base_url=str(root / "docs")).render()
+    # Every numbered chapter must also be reachable from the PDF outline.
+    bookmarks = {entry[0] for entry in rendered.make_bookmark_tree()}
+    for number in range(1, info["chapters"] + 1):
+        if not any(label.startswith(f"{number} ") for label in bookmarks):
+            print(f"{out}: missing bookmark for chapter {number}", file=sys.stderr)
+            return 1
     rendered.write_pdf(str(out))
     # The text must come back out of the file: a manual one cannot search is worth little.
     # the words of the text, not of its style sheet ("position: absolute" is never printed)
