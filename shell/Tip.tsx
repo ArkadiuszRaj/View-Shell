@@ -37,6 +37,15 @@ export function useTip(text: string | undefined, heldText?: string): { bind: Tip
     timer.current = null;
   };
   useEffect(() => clear, []);
+  useEffect(() => {
+    if (!at) return;
+    const dismiss = () => {
+      clear();
+      setAt(null);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [at]);
   const show = (t: string) => {
     const r = el.current?.getBoundingClientRect();
     if (!r) return;
