@@ -90,7 +90,7 @@ export const UPGRADE_EVENT = "view-shell:upgrade";
 /** the box of the offer, for the application named `name` (FITS View) */
 // unsaved: the page has changes not saved (a Windows upgrade, fetched, runs its installer at once
 // and closes the window: not while they would be lost)
-export function mountUpgrade(name: string, opts: { headers?: Record<string, string>; unsaved?: () => boolean } = {}): void {
+export function mountUpgrade(name: string, opts: { post?: (url: string, body?: unknown) => Promise<unknown>; headers?: Record<string, string>; unsaved?: () => boolean } = {}): void {
   let going = false;
   let st: State | null = null;
   let hidden = false;
@@ -111,6 +111,7 @@ export function mountUpgrade(name: string, opts: { headers?: Record<string, stri
 
   const L = () => (/^pl\b/i.test(document.documentElement.lang || navigator.language) ? TEXTS.pl : TEXTS.en);
   const post = async (url: string, body?: unknown) => {
+    if (opts.post) return opts.post(url, body);
     const r = await fetch(url, { method: "POST", headers: { ...opts.headers, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error((j as { error?: string }).error ?? `${r.status}`);
@@ -199,10 +200,12 @@ export function mountUpgrade(name: string, opts: { headers?: Record<string, stri
     void poll();
   };
   const skip = async () => {
+    error = "";
     try {
       st = (await post("/api/upgrade/settings", { skip: st?.latest?.version })) as State;
-    } catch {
-      hidden = true;
+      asked = false;
+    } catch (e) {
+      error = (e as Error).message;
     }
     render();
   };
