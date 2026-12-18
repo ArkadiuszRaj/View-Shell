@@ -39,7 +39,7 @@ const TEXTS = {
     restart: "Start the new version",
     restartT: "The same files in the new version, in a new window; this one closes",
     failed: (e: string) => `The upgrade failed: ${e}`,
-    manual: "Update it the way it was installed (a checkout: git pull, make).",
+    manual: "Update it the way it was installed.",
     close: "Close",
   },
   pl: {
@@ -60,7 +60,7 @@ const TEXTS = {
     restart: "Uruchom nową wersję",
     restartT: "Te same pliki w nowej wersji, w nowym oknie; to okno się zamknie",
     failed: (e: string) => `Aktualizacja nie powiodła się: ${e}`,
-    manual: "Zaktualizuj tak, jak była zainstalowana (repozytorium: git pull, make).",
+    manual: "Zaktualizuj tak, jak była zainstalowana.",
     close: "Zamknij",
   },
 };
