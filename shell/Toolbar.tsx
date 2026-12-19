@@ -14,6 +14,8 @@ export interface Tool {
   id: string;
   icon: string;
   label: string;
+  /** Compact text on a segmented button. The full label stays in its tooltip and accessible name. */
+  shortLabel?: string;
   shortcut?: string;
   /** pressed (a toggle, the segment's chosen mode) */
   on?: boolean;
@@ -47,7 +49,7 @@ export function ToolButton(props: { tool: Tool; withLabel?: boolean }) {
       {...bind}
     >
       <Icon name={tool.icon} />
-      {props.withLabel && <span className="tool-label">{tool.label}</span>}
+      {props.withLabel && <span className="tool-label">{tool.shortLabel ?? tool.label}</span>}
       {tip}
     </button>
   );
