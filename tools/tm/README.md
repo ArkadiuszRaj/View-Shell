@@ -75,7 +75,10 @@ A look at the whole screen, outside Playwright: `import -window root -display :9
 prints `listening on http://127.0.0.1:N/`, with `?k=<key>` (Start View, CAN View, CAM View, Flow
 View) or `?t=<token>` (SELforge) when its API asks for one; PC View prints
 `pc-view <version>: http://…`. Group 1 of the regex is the address. A program gives a `"tm"` block
-only where it differs:
+only where it differs. The block is read from the checkout named by `repo=`, not from the package:
+without `repo=`, or with a checkout older than the block, the family's `start` is used, and PC View
+then stops at once on `--no-open` (exit 2; its block came with 7b287e3). Give `repo=` always, or
+`start=[…]` yourself:
 
 | program | `"tm"` |
 |---------|--------|
