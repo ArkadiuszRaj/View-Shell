@@ -3,7 +3,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SERVER_GONE_TEXTS, ServerGone, ServerGoneBanner, aliveState, connectAlive, onAlive, resetAlive } from "./ServerGone";
+import { SERVER_GONE_TEXTS, ServerGone, ServerGoneBanner, aliveState, connectAlive, offlineText, onAlive, resetAlive } from "./ServerGone";
 
 /** an EventSource of the tests: the test opens it, breaks it, sends events */
 class FakeES extends EventTarget {
@@ -125,5 +125,15 @@ describe("the banner", () => {
     const pl = renderToStaticMarkup(createElement(ServerGoneBanner, { lang: "pl", state: "restarted" }));
     expect(pl).toContain(SERVER_GONE_TEXTS.pl.restarted);
     expect(pl).toContain(">Wczytaj ponownie</button>");
+  });
+});
+
+describe("a command failed with the server gone", () => {
+  it("said in the page's language, not as the browser's \"Failed to fetch\"; another failure left to the program", () => {
+    resetAlive();
+    expect(offlineText(new TypeError("Failed to fetch"), "pl-PL")).toBe(SERVER_GONE_TEXTS.pl.offline);
+    expect(offlineText(new TypeError("Load failed"), "en")).toBe(SERVER_GONE_TEXTS.en.offline);
+    expect(offlineText(new Error("Export failed"), "pl")).toBeUndefined();
+    expect(offlineText(new TypeError("x is not a function"), "pl")).toBeUndefined();
   });
 });

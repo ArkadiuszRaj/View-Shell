@@ -150,14 +150,31 @@ export const SERVER_GONE_TEXTS = {
     waiting: "The page will connect again by itself if the server comes back.",
     restarted: "The program's server was started again: reload the page to go on.",
     reload: "Reload",
+    offline: "The program's server does not answer, so this was not done: try again once it is back.",
   },
   pl: {
     gone: "Serwer programu przestał działać: uruchom go ponownie z menu albo ze Start View.",
     waiting: "Strona połączy się sama, gdy serwer wróci.",
     restarted: "Serwer programu uruchomiono ponownie: wczytaj stronę jeszcze raz, żeby pracować dalej.",
     reload: "Wczytaj ponownie",
+    offline: "Serwer programu nie odpowiada, więc tego nie zrobiono: spróbuj ponownie, gdy wróci.",
   },
 };
+
+/**
+ * A command that failed because the server is gone (fetch's own TypeError, "Failed to fetch" /
+ * "Load failed", or any failure while the stream says so), said in the page's language; undefined
+ * for a failure of another kind (the program says that one). A program shows it in place of the
+ * browser's English words, and takes it away once the server is back (onAlive "up"): they stayed
+ * after it (A-16 of Mosaic View's manual tests 2026-12-19).
+ *
+ *   catch (e) { setError(offlineText(e, lang) ?? (e as Error).message) }
+ */
+export function offlineText(e: unknown, lang?: string): string | undefined {
+  const network = e instanceof TypeError && /fetch|load failed|network/i.test(e.message);
+  if (!network && state === "up") return undefined;
+  return SERVER_GONE_TEXTS[/^pl\b/i.test(lang ?? "") ? "pl" : "en"].offline;
+}
 
 export interface ServerGoneProps {
   /** "pl" or "en" (another: English) */
@@ -170,7 +187,8 @@ export interface ServerGoneProps {
   quiet?: boolean;
 }
 
-/** the banner at the top of the page while the server is gone */
+/** the banner at the bottom of the page, over its status bar, while the server is gone (at the top it
+ *  hid the toolbar and the Help button: A-15 of Mosaic View's manual tests) */
 export function ServerGone({ lang, state: given, text, quiet }: ServerGoneProps) {
   const seen = useServerAlive();
   const s = given ?? seen;
