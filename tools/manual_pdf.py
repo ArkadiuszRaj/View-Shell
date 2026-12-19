@@ -307,6 +307,10 @@ def build(root: Path, lang: str, config: dict, version: str):
     keywords = ", ".join(k for k in (name, config.get("keywords", "")) if k)
     figure_list = "".join(
         f'<li><a href="#fig-{n}"><span class="n">{t["figure"]} {n}</span>{alt}</a></li>' for n, alt in figures)
+    # the list of figures only when there are figures (a manual without any had an empty page
+    # "Spis rysunków", in the bookmarks too: A-12 of Mosaic View's manual tests 2026-12-19)
+    back = (f'<section class="back">\n<h2 id="figures">{t["figures"]}</h2>\n<ul class="figures">{figure_list}</ul>\n</section>'
+            if figures else "")
     document = f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
@@ -336,10 +340,7 @@ def build(root: Path, lang: str, config: dict, version: str):
 {intro}
 </section>
 {chapters}
-<section class="back">
-<h2 id="figures">{t['figures']}</h2>
-<ul class="figures">{figure_list}</ul>
-</section>
+{back}
 </body>
 </html>
 """
