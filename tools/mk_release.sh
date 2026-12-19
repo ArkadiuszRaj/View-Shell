@@ -224,6 +224,7 @@ use() {
     case "$f" in
         *.AppImage)   echo "- \`$f\`: Linux, no installation: \`chmod +x $f && ./$f\` (or let Start View fetch it)" ;;
         *-setup.exe)  echo "- \`$f\`: Windows, the installer (per user, no administrator)" ;;
+        *-macos-*.zip) echo "- \`$f\`: macOS (Apple silicon), the app: open it in the Finder and drag the app into Applications; not notarized by Apple, so the first time System Settings › Privacy & Security › Open Anyway" ;;
         *.zip)        echo "- \`$f\`: Windows, unpacked anywhere (or let Start View fetch it)" ;;
         *.deb)        echo "- \`$f\`: Debian/Ubuntu, system-wide: \`sudo apt install ./$f\`" ;;
         *-macos-*.tar.gz) a=${f##*-macos-}; a=${a%.tar.gz}
