@@ -140,7 +140,7 @@ function oneKey(k: string): string {
 /**
  * The key combination of a KeyboardEvent, as the menus write it ("Ctrl+Shift+Z", "Alt+←", "+",
  * "?", "Space", "F5"). Shift is said with the named keys (Shift+Tab, Shift+↑) and with a letter
- * under Ctrl or Alt (Ctrl+Shift+Z is not Ctrl+Z); not with a sign it makes ("+", "?", "Ctrl++").
+ * with or without Ctrl or Alt. A sign already includes Shift ("+", "?", "Ctrl++").
  * A digit or the backquote under Ctrl is read by the key's place (KeyboardEvent.code): Ctrl+Shift+1
  * gives "!" on one layout and something else on another.
  */
@@ -154,7 +154,7 @@ export function comboOf(e: KeyboardEvent): string {
   if (ctrl) parts.push("Ctrl");
   if (e.altKey) parts.push("Alt");
   const named = e.key.length > 1 || e.key === " ";
-  if (e.shiftKey && (named || ((ctrl || e.altKey) && /^\p{L}$/u.test(e.key)))) parts.push("Shift");
+  if (e.shiftKey && (named || /^\p{L}$/u.test(e.key))) parts.push("Shift");
   parts.push(NAMES[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase() : e.key));
   return parts.join("+");
 }

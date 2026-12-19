@@ -27,7 +27,7 @@ describe("the combination of a key", () => {
     expect(comboOf(ev("Z", { ctrlKey: true, shiftKey: true }))).toBe("Ctrl+Shift+Z");
     expect(comboOf(ev("S", { metaKey: true, shiftKey: true }))).toBe("Ctrl+Shift+S");
     expect(comboOf(ev("N", { altKey: true, shiftKey: true }))).toBe("Alt+Shift+N");
-    expect(comboOf(ev("A", { shiftKey: true }))).toBe("A");
+    expect(comboOf(ev("A", { shiftKey: true }))).toBe("Shift+A");
     expect(comboOf(ev("+", { shiftKey: true }))).toBe("+");
     expect(comboOf(ev("+", { ctrlKey: true, shiftKey: true }))).toBe("Ctrl++");
     expect(comboOf(ev("?", { shiftKey: true }))).toBe("?");
