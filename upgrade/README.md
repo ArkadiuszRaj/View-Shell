@@ -22,7 +22,7 @@ so a program left open sees a new release too; "Look for a new version" and Help
 `gh auth token`): its answers kept there with their ETag, the token's limit (5000 an hour) kept as
 `pausedToken`. A newer one is offered in a box at the bottom right (Upgrade, Later,
 Skip this version). Upgrade is always a click: the package for the way the program was installed
-(AppImage, .deb, Windows setup.exe, macOS tar.gz) is fetched, checked against the SHA-256 in the
+(AppImage, .deb, Windows setup.exe, macOS tar.gz, the macOS .app of the .zip) is fetched, checked against the SHA-256 in the
 release notes, installed, and the new version started on the same files.
 
 ## The files

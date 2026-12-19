@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { assetFor, installKind, latestRelease, newer, packageRoot, shaInNotes } from "./upgrade.js";
+import { appBundle, assetFor, installKind, latestRelease, newer, packageRoot, shaInNotes } from "./upgrade.js";
 
-const names = ["fits-viewer_1.3_amd64.deb", "fits-viewer-1.3-x86_64.AppImage", "fits-viewer-1.3-win64.zip", "fits-viewer-1.3-win64-setup.exe", "fits-viewer-1.3-macos-arm64.tar.gz"];
+const names = ["fits-viewer_1.3_amd64.deb", "fits-viewer-1.3-x86_64.AppImage", "fits-viewer-1.3-win64.zip", "fits-viewer-1.3-win64-setup.exe", "fits-viewer-1.3-macos-arm64.tar.gz", "fits-viewer-1.3-macos-arm64.zip"];
 
 describe("upgrade", () => {
   it("takes the package of the installation", () => {
@@ -12,6 +12,8 @@ describe("upgrade", () => {
     expect(assetFor("fits-viewer", "deb", names, "x64")).toBe("fits-viewer_1.3_amd64.deb");
     expect(assetFor("fits-viewer", "windows", names, "x64")).toBe("fits-viewer-1.3-win64-setup.exe");
     expect(assetFor("fits-viewer", "mac", names, "arm64")).toBe("fits-viewer-1.3-macos-arm64.tar.gz");
+    expect(assetFor("fits-viewer", "macapp", names, "arm64")).toBe("fits-viewer-1.3-macos-arm64.zip");
+    expect(assetFor("fits-viewer", "macapp", names, "x64")).toBeUndefined();
     expect(assetFor("fits-viewer", "other", names, "x64")).toBeUndefined();
     expect(assetFor("fits", "appimage", names, "x64")).toBeUndefined();
   });
@@ -50,6 +52,27 @@ describe("upgrade", () => {
     expect(installKind("fits-viewer", mount + "-other/usr/lib/fits-viewer", { APPIMAGE: self, APPDIR: mount }, "linux")).toBe("other");
     expect(packageRoot(process.cwd() + "/src/server")).toBe(process.cwd());
   });
+  it("knows the application of the .zip on a Mac, not one macOS runs from a copy", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const os = (await import("node:os")).default;
+    const dir = mkdtempSync(path.join(os.tmpdir(), "selforge-app-"));
+    try {
+      const app = (at: string) => {
+        mkdirSync(path.join(at, "Contents/Resources/lib/fits-viewer"), { recursive: true });
+        writeFileSync(path.join(at, "Contents/Info.plist"), "<plist/>");
+        return path.join(at, "Contents/Resources/lib/fits-viewer");
+      };
+      const root = app(path.join(dir, "Applications/FITS View.app"));
+      expect(installKind("fits-viewer", root, {}, "darwin")).toBe("macapp");
+      expect(appBundle("fits-viewer", root)).toBe(path.join(dir, "Applications/FITS View.app"));
+      expect(installKind("fits-viewer", root, {}, "linux")).toBe("other");
+      expect(installKind("pdf-viewer", root, {}, "darwin")).toBe("other");
+      expect(installKind("fits-viewer", app(path.join(dir, "AppTranslocation/X/d/FITS View.app")), {}, "darwin")).toBe("other");
+      expect(installKind("fits-viewer", path.join(dir, "FITS View/Contents/Resources/lib/fits-viewer"), {}, "darwin")).toBe("other");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("the install as root, from root's own copy", () => {
@@ -86,6 +109,51 @@ describe("the install as root, from root's own copy", () => {
       expect(code).toBe(7);
       expect(readdirSync(tmp)).toEqual([]);
       expect(() => execFileSync("/bin/sh", ["-c", script, "sh", ok, "0".repeat(64)], { stdio: "pipe" })).toThrow();
+      expect(readdirSync(tmp)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("macOS application: the new .app in the place of the old one, the old one back when it fails", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } = await import("node:fs");
+    const { createHash } = await import("node:crypto");
+    const os = (await import("node:os")).default;
+    const { MAC_APP_SH } = await import("./upgrade.js");
+    const dir = mkdtempSync(path.join(os.tmpdir(), "selforge-app-"));
+    try {
+      const tmp = path.join(dir, "tmp");
+      mkdirSync(tmp);
+      const script = MAC_APP_SH.replace("/private/tmp", tmp)
+        .replace("/usr/bin/shasum -a 256", "sha256sum")
+        .replace('/usr/bin/ditto -x -k "$d/package.zip" "$d/new"', 'unzip -q "$d/package.zip" -d "$d/new"')
+        .replace('/usr/bin/ditto "$a" "$3.new"', 'cp -R "$a" "$3.new"');
+      expect(script).not.toContain("ditto");
+      const bundle = path.join(dir, "Applications/FITS View.app");
+      mkdirSync(path.join(bundle, "Contents"), { recursive: true });
+      writeFileSync(path.join(bundle, "Contents/Info.plist"), "old");
+      writeFileSync(path.join(bundle, "Contents/gone"), "only in the old one");
+      const pack = (plist?: string): [string, string] => {
+        rmSync(path.join(dir, "pkg"), { recursive: true, force: true });
+        mkdirSync(path.join(dir, "pkg/FITS View.app/Contents"), { recursive: true });
+        if (plist) writeFileSync(path.join(dir, "pkg/FITS View.app/Contents/Info.plist"), plist);
+        else writeFileSync(path.join(dir, "pkg/FITS View.app/Contents/other"), "x");
+        const f = path.join(dir, "p.zip");
+        rmSync(f, { force: true });
+        execFileSync("zip", ["-qry", f, "FITS View.app"], { cwd: path.join(dir, "pkg") });
+        return [f, createHash("sha256").update(readFileSync(f)).digest("hex")];
+      };
+      const sh = (f: string, sha: string) => execFileSync("/bin/sh", ["-c", script, "sh", f, sha, bundle, ""], { stdio: "pipe" });
+      // not the package checked, no application in it: the old one left as it was
+      const [bad, badSha] = pack();
+      expect(() => sh(bad, "0".repeat(64))).toThrow();
+      expect(() => sh(bad, badSha)).toThrow();
+      expect(readFileSync(path.join(bundle, "Contents/Info.plist"), "utf8")).toBe("old");
+      const [ok, okSha] = pack("new");
+      sh(ok, okSha);
+      expect(readFileSync(path.join(bundle, "Contents/Info.plist"), "utf8")).toBe("new");
+      expect(readdirSync(path.join(bundle, "Contents"))).toEqual(["Info.plist"]);
+      expect(readdirSync(path.join(dir, "Applications"))).toEqual(["FITS View.app"]);
       expect(readdirSync(tmp)).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });

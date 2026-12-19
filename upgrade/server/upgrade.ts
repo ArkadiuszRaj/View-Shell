@@ -18,6 +18,9 @@
 //   gone (its files are in use until then): the page says "fetched", not "installed"
 // - macOS (install.sh of the tar.gz in /opt/<id> or ~/.local/opt/<id>): the new install.sh
 //   (osascript with administrator privileges for /opt)
+// - macOS application (<name>.app dragged out of the release's .zip, e.g. into Applications): the
+//   new .app of the .zip copied next to it and put in its place (osascript with administrator
+//   privileges only when its folder is not the user's to change), then opened anew
 // - anything else (a checkout, a zip unpacked by hand): only the release is shown
 // The choices of the page (do not check, skip a version) are kept in <cache>/upgrade.json: the
 // port, and with it the storage of the browser, changes at every start.
@@ -27,7 +30,7 @@
 
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, copyFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -53,7 +56,7 @@ export interface UpgradeOptions {
   stop: (then?: () => void) => void;
 }
 
-export type Install = "appimage" | "deb" | "windows" | "mac" | "other";
+export type Install = "appimage" | "deb" | "windows" | "mac" | "macapp" | "other";
 
 interface Asset {
   /** of the API (a private repository): fetched by it with the token */
@@ -128,6 +131,19 @@ function under(root: string, dir: string | undefined): boolean {
   return real(root).startsWith(d.endsWith(path.sep) ? d : d + path.sep);
 }
 
+/**
+ * The application bundle this one runs in: <name>.app/Contents/Resources/lib/<id> (the .zip of
+ * the release, dragged into Applications or anywhere else). Not one macOS runs from a copy of
+ * its own (App Translocation: opened where it was downloaded, still marked as downloaded),
+ * which is read only and gone with the process.
+ */
+export function appBundle(id: string, root: string): string | undefined {
+  const bundle = path.resolve(root, "..", "..", "..", "..");
+  if (!bundle.endsWith(".app") || path.relative(bundle, path.resolve(root)) !== path.join("Contents", "Resources", "lib", id)) return undefined;
+  if (bundle.includes("/AppTranslocation/") || !existsSync(path.join(bundle, "Contents", "Info.plist"))) return undefined;
+  return bundle;
+}
+
 /** how this one was installed */
 export function installKind(id: string, root: string, env = process.env, platform = process.platform): Install {
   // an AppImage: $APPIMAGE is its file and $APPDIR where it is mounted, this one's files under
@@ -141,6 +157,7 @@ export function installKind(id: string, root: string, env = process.env, platfor
     const prefix = path.resolve(root, "..", "..");
     if (prefix === `/opt/${id}` || prefix === path.join(os.homedir(), ".local", "opt", id)) return "mac";
   }
+  if (platform === "darwin" && appBundle(id, root)) return "macapp";
   return "other";
 }
 
@@ -158,7 +175,9 @@ export function assetFor(id: string, kind: Install, names: string[], arch = proc
           ? new RegExp(`^${esc}-[0-9][^/]*-win64-setup\\.exe$`)
           : kind === "mac" && (arch === "arm64" || arch === "x64")
             ? new RegExp(`^${esc}-[0-9][^/]*-macos-${arch}\\.tar\\.gz$`)
-            : undefined;
+            : kind === "macapp" && (arch === "arm64" || arch === "x64")
+              ? new RegExp(`^${esc}-[0-9][^/]*-macos-${arch}\\.zip$`)
+              : undefined;
   return re ? names.find((n) => re.test(n) && !n.includes("latest")) : undefined;
 }
 
@@ -320,8 +339,54 @@ export const MAC_ROOT_SH = [
   'echo "the package has no install.sh" >&2; exit 1',
 ].join("\n");
 
+/**
+ * The application of the .zip put in the place of this one: $1 the .zip, $2 its SHA-256, $3 the
+ * bundle (/Applications/Mosaic View.app), $4 its owner (uid:gid, when run as root). Unpacked in a
+ * folder of its own (the user's, or root's when run as root: the same check as MAC_ROOT_SH),
+ * copied next to the bundle (the same disk), then the two renamed: the old one back in its place
+ * when the new one cannot be. The running one keeps its open files until it stops.
+ */
+export const MAC_APP_SH = [
+  "set -e",
+  'd=$(mktemp -d /private/tmp/upgrade.XXXXXX); trap \'rm -rf "$d"\' EXIT',
+  'cp -- "$1" "$d/package.zip"',
+  '[ "$(/usr/bin/shasum -a 256 "$d/package.zip" | cut -d" " -f1)" = "$2" ] || { echo "the package is not the one checked" >&2; exit 1; }',
+  '/usr/bin/ditto -x -k "$d/package.zip" "$d/new"',
+  'for a in "$d"/new/*.app; do [ -f "$a/Contents/Info.plist" ] && break; done',
+  '[ -f "$a/Contents/Info.plist" ] || { echo "the package has no application" >&2; exit 1; }',
+  'rm -rf "$3.new" "$3.old"',
+  '/usr/bin/ditto "$a" "$3.new"',
+  '[ "$(id -u)" != 0 ] || chown -R "$4" "$3.new"',
+  'mv "$3" "$3.old"',
+  'mv "$3.new" "$3" || { mv "$3.old" "$3"; exit 1; }',
+  'rm -rf "$3.old"',
+].join("\n");
+
 /** a fetch that gives nothing for this long is given up (the page can ask again) */
 const STALL_MS = 60_000;
+
+/** a script run by /bin/sh as root, its arguments each quoted: macOS asks for the password */
+const asAdmin = (script: string, ...args: string[]) =>
+  run("osascript", [
+    "-e", "on run argv",
+    "-e", 'set c to "/bin/sh -c " & quoted form of (item 1 of argv) & " sh"',
+    "-e", "repeat with i from 2 to count of argv",
+    "-e", 'set c to c & " " & quoted form of (item i of argv)',
+    "-e", "end repeat",
+    "-e", "do shell script c with administrator privileges",
+    "-e", "end run",
+    script, ...args,
+  ]);
+
+/** the user may change it (rename it, write in it) */
+const writable = (p: string) => {
+  try {
+    accessSync(p, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const run = (cmd: string, args: string[]) =>
   new Promise<void>((resolve, reject) =>
@@ -503,12 +568,7 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
       if (!prefix.startsWith(path.join(os.homedir(), ".local"))) {
         // /opt: as root, from root's copy of the package (MAC_ROOT_SH); macOS asks for the password
         try {
-          await run("osascript", [
-            "-e", "on run argv",
-            "-e", 'do shell script "/bin/sh -c " & quoted form of (item 1 of argv) & " sh " & quoted form of (item 2 of argv) & " " & quoted form of (item 3 of argv) with administrator privileges',
-            "-e", "end run",
-            MAC_ROOT_SH, part, shaInNotes(r.notes, name)!,
-          ]);
+          await asAdmin(MAC_ROOT_SH, part, shaInNotes(r.notes, name)!);
         } finally {
           rmSync(part, { force: true });
         }
@@ -535,6 +595,22 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
       rmSync(unpacked, { recursive: true, force: true });
       restart = () => {
         spawn(path.join(prefix, "bin", o.id), args, { detached: true, stdio: "ignore" }).unref();
+        o.stop();
+      };
+    } else if (kind === "macapp") {
+      const bundle = appBundle(o.id, o.root)!;
+      const part = await fetchPackage(r, name, dl);
+      const sha = shaInNotes(r.notes, name)!;
+      try {
+        // dragged into Applications by an administrator (or anywhere of the user's): no password
+        if (writable(path.dirname(bundle)) && writable(bundle)) await run("/bin/sh", ["-c", MAC_APP_SH, "sh", part, sha, bundle, ""]);
+        else await asAdmin(MAC_APP_SH, part, sha, bundle, `${process.getuid?.()}:${process.getgid?.()}`);
+      } finally {
+        rmSync(part, { force: true });
+      }
+      // a new instance of the application (-n: this one is still running), on the same files
+      restart = () => {
+        spawn("/usr/bin/open", ["-n", bundle, ...(args.length ? ["--args", ...args] : [])], { detached: true, stdio: "ignore" }).unref();
         o.stop();
       };
     } else throw new Error("installed otherwise (a checkout, a zip): update it as it was installed");
