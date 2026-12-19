@@ -81,10 +81,12 @@ export function MenuBar(props: { menus: Menu[]; foldLabel: string; nameRoom?: nu
         setOpen(null);
       }
     };
-    window.addEventListener("pointerdown", away);
+    // in the capture phase: a press the page stops on its way up (a divider of Mosaic View, a frame)
+    // closes the menu too (it stayed open: A-11 of Mosaic View's manual tests)
+    window.addEventListener("pointerdown", away, true);
     window.addEventListener("keydown", key, true);
     return () => {
-      window.removeEventListener("pointerdown", away);
+      window.removeEventListener("pointerdown", away, true);
       window.removeEventListener("keydown", key, true);
     };
   }, [open]);
