@@ -1,9 +1,9 @@
 // tools/about.mjs: the changes of a version as Help › About and the release notes list them
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { changeList, licenseSource, noEmail, onlySubmodule, ownLicense, shorten, trivial } from "./about.mjs";
+import { changeList, licenseSource, noEmail, onlySubmodule, ownLicense, readChangeWords, shorten, trivial, withWords, wordsFor } from "./about.mjs";
 
 describe("the list of changes", () => {
   test("the first clause of a subject", () => {
@@ -72,5 +72,29 @@ describe("the license beside about.json", () => {
     expect(licenseSource(r, { license: "GPL-3.0-only" })).toBeUndefined();
     writeFileSync(path.join(r, "LICENSE"), "GNU GENERAL PUBLIC LICENSE");
     expect(licenseSource(r, { license: "GPL-3.0-only" })).toBe(path.join(r, "LICENSE"));
+  });
+});
+
+describe("the program's words for its changes (docs/changes-pl.json)", () => {
+  const words = { "A-9 (manual tests": "Jeden wielokropek w menu", "A-9 (manual tests 2026-12-19): Edit": "Edycja: jeden wielokropek", "Packages built in RAM": "" };
+  test("the longest start gives the Polish words; one not named is as it is", () => {
+    expect(wordsFor("A-9 (manual tests 2026-12-19): Edit › Add decoration", words)).toBe("Edycja: jeden wielokropek");
+    expect(wordsFor("A-9 (manual tests 2026-12-18): Menu", words)).toBe("Jeden wielokropek w menu");
+    expect(wordsFor("B-1 something", words)).toBeUndefined();
+  });
+  test("a change left out of every list; pl beside items only when any is named", () => {
+    expect(withWords(["A-9 (manual tests 2026-12-19): Edit", "Packages built in RAM, one heavy build at a time", "B-1 other"], words))
+      .toEqual({ items: ["A-9 (manual tests 2026-12-19): Edit", "B-1 other"], pl: ["Edycja: jeden wielokropek", "B-1 other"] });
+    expect(withWords(["B-1 other"], words)).toEqual({ items: ["B-1 other"] });
+    expect(withWords(["B-1 other"], {})).toEqual({ items: ["B-1 other"] });
+  });
+  test("read from the program's docs, nothing without it or when broken", () => {
+    const r = mkdtempSync(path.join(os.tmpdir(), "words-"));
+    expect(readChangeWords(r)).toEqual({});
+    mkdirSync(path.join(r, "docs"));
+    writeFileSync(path.join(r, "docs", "changes-pl.json"), JSON.stringify(words));
+    expect(readChangeWords(r)).toEqual(words);
+    writeFileSync(path.join(r, "docs", "changes-pl.json"), "[1]");
+    expect(readChangeWords(r)).toEqual({});
   });
 });

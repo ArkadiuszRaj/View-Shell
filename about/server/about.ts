@@ -50,6 +50,8 @@ export interface Changes {
   /** the tag they end at (null: what was built is past the last tag) */
   to: string | null;
   items: string[];
+  /** the same changes in Polish (docs/changes-pl.json of the program, tools/about.mjs), when it names any */
+  pl?: string[];
 }
 
 /** what the page is told */

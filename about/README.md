@@ -24,7 +24,8 @@ The window shows, in Polish or English (the page's language):
   aktualizacje** asks GitHub at once (`GET /api/about?check=1`, the program's `latest(true)`),
   besides the program's own check every 5 minutes;
 - what changed in this version: a short list from the subjects of the commits since the
-  previous tag.
+  previous tag; on the Polish page in the program's Polish words when its
+  `docs/changes-pl.json` names them (below).
 
 It closes as the manifest's windows do (chapter 16): ✕, Escape, a click beside it.
 
@@ -123,3 +124,18 @@ diagnostics, the versions of its libraries).
 
 Tests: `about/server/about.test.ts`, `shell/About.test.ts`, `tools/about.test.ts` (run by every
 program's vitest).
+
+## docs/changes-pl.json (optional)
+
+The subjects of the commits are English; the Polish page lists a change in the program's own
+words when this file names it, by the start of the change as the list has it (the longest start
+it begins with); `""` leaves a change out of every list, the release notes too (what only the
+one who builds cares about). A change not named is listed as it is.
+
+```json
+{
+  "A-9 (manual tests 2026-12-19)": "Jeden wielokropek przy „Dodaj dekorację”",
+  "Packages built in RAM": ""
+}
+```
+

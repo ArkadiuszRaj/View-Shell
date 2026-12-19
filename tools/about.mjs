@@ -17,6 +17,13 @@
 // without merges and trivial commits (a bump, a typo, screenshots, CI only), without the commits
 // that only move the submodule (a subject "View-Shell moved to …", "src/view-shell moved …", or
 // src/view-shell the only file touched) and without any e-mail address. Without git or tags: what git can say, never an error.
+//
+// The program's words for its changes (A-4 of Mosaic View's manual tests 2026-12-19: on the Polish
+// page the list was English, with a change only the one who builds cares about): the optional
+// docs/changes-pl.json, {"the start of a change": "its Polish words", "the start of another": ""};
+// the longest start a change begins with gives its Polish words (about.json changes.pl, beside
+// items), "" leaves the change out of every list (the build, the tests), a change not named is
+// listed as it is.
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, realpathSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -94,6 +101,32 @@ export function changeList(subjects, max = MAX_ITEMS) {
   return out;
 }
 
+/** docs/changes-pl.json of the program: the starts of changes and their Polish words ({} without it) */
+export function readChangeWords(root) {
+  try {
+    const words = JSON.parse(readFileSync(path.join(root, "docs", "changes-pl.json"), "utf8"));
+    return words && typeof words === "object" && !Array.isArray(words) ? words : {};
+  } catch {
+    return {};
+  }
+}
+
+/** the Polish words of a change: of the longest start it begins with; undefined when none is named */
+export function wordsFor(item, words) {
+  let best;
+  for (const [start, text] of Object.entries(words)) {
+    if (typeof text === "string" && start && item.startsWith(start) && (best === undefined || start.length > best.length)) best = start;
+  }
+  return best === undefined ? undefined : words[best];
+}
+
+/** the changes with the program's words: those it leaves out ("") gone, `pl` beside `items` when any is named */
+export function withWords(items, words) {
+  const kept = items.filter((i) => wordsFor(i, words) !== "");
+  const pl = kept.map((i) => wordsFor(i, words));
+  return { items: kept, ...(pl.some((w) => w !== undefined) ? { pl: pl.map((w, i) => w ?? kept[i]) } : {}) };
+}
+
 const git = (root, ...args) => {
   try {
     return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -121,7 +154,7 @@ export function gitChanges(root, tag) {
       const [subject = "", ...files] = c.split("\n");
       return onlySubmodule(files) ? "" : subject;
     });
-  return { since: since || null, to: to ?? null, items: changeList(subjects) };
+  return { since: since || null, to: to ?? null, ...withWords(changeList(subjects), readChangeWords(root)) };
 }
 
 /**

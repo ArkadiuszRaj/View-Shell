@@ -33,7 +33,7 @@ export interface AboutData {
   license?: string;
   pl: AboutText;
   en: AboutText;
-  changes: { since: string | null; to: string | null; items: string[] };
+  changes: { since: string | null; to: string | null; items: string[]; pl?: string[] };
   latest?: { tag: string; version: string; url: string; newer: boolean; installable: boolean; changes: string[] };
 }
 
@@ -298,7 +298,7 @@ export function About(props: { translateChange?: (text: string) => string; onClo
               {data.changes.items.length ? (
                 <ul className="about-changes">
                   {data.changes.items.map((c, i) => (
-                    <li key={i}>{props.translateChange?.(c) ?? c}</li>
+                    <li key={i}>{props.translateChange?.(c) ?? (lang === "pl" ? data.changes.pl?.[i] : undefined) ?? c}</li>
                   ))}
                 </ul>
               ) : (
