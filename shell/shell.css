@@ -823,7 +823,8 @@ button.tool[aria-disabled="true"] {
    until the server is back (or Reload, when it is another run of it) */
 .server-gone {
   position: fixed;
-  top: 8px;
+  /* over the status bar, not over the menus and the toolbar */
+  bottom: 36px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 1200;
