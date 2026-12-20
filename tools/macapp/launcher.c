@@ -17,6 +17,10 @@
 //   - links elsewhere (GitHub, target=_blank): the default browser
 //   - the page's file window (<input type=file>, a folder too), alert, confirm and prompt: the
 //     panels of macOS; its downloads (the export): ~/Downloads, as Safari does
+//   - what the server prints also goes to this program's own output: a program that started the
+//     app's executable (Start View) reads the address there, as from the server itself
+//   - --version, -v, --help, -h: the server's answer on this program's output, no window (Start
+//     View asks every program for its version)
 //   - the mark of a download (com.apple.quarantine) taken off the bundle at the start: macOS asked
 //     already, when the app was opened the first time (Privacy & Security, Open Anyway)
 #include <dlfcn.h>
@@ -141,6 +145,8 @@ static void *reader(void *arg)
     while((n = read(fd, buf, sizeof(buf))) > 0 || (n < 0 && errno == EINTR)) {
         if(n <= 0) continue;
         if(logfile) { fwrite(buf, 1, (size_t)n, logfile); fflush(logfile); }
+        // the output of this program too (/dev/null when the Finder or the Dock opened it)
+        if(write(1, buf, (size_t)n) < 0) {}
         for(ssize_t i = 0; i < n; i++) {
             if(tailn == sizeof(tail) - 1) { memmove(tail, tail + 512, tailn - 512); tailn -= 512; }
             tail[tailn++] = buf[i];
@@ -565,6 +571,23 @@ int main(int argc, char **argv)
     snprintf(resources, sizeof(resources), "%s/Resources", real);
     *strrchr(real, '/') = 0;
     snprintf(bundle, sizeof(bundle), "%s", real);
+
+    // asked, not opened (Start View asks for the version): the server answers here, no window
+    for(int i = 1; i < argc; i++)
+        if(!strcmp(argv[i], "--version") || !strcmp(argv[i], "-v") || !strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
+            char node[PATH_MAX], script[PATH_MAX];
+            snprintf(node, sizeof(node), "%s/lib/%s/node/bin/node", resources, APP_ID);
+            snprintf(script, sizeof(script), "%s/lib/%s/bin/%s.js", resources, APP_ID, APP_ID);
+            char *args[64];
+            int k = 0;
+            args[k++] = node;
+            args[k++] = script;
+            for(int j = 1; j < argc && k < 63; j++) args[k++] = argv[j];
+            args[k] = NULL;
+            execv(node, args);
+            fprintf(stderr, "%s: %s\n", node, strerror(errno));
+            return 1;
+        }
 
     const char *home = getenv("HOME");
     const char *cache = getenv("XDG_CACHE_HOME");

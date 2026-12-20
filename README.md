@@ -105,7 +105,8 @@ and WebKit opened with dlopen, no SDK of Apple): it starts `lib/<id>/bin/<id>.js
 shows the address the server prints (`listening on http://…`) in a window of its own
 (WKWebView), links elsewhere in the default browser, the page's file window, alert, confirm
 and prompt as the panels of macOS, downloads into ~/Downloads, the server's log in
-`~/.cache/<id>/<id>.log`. All of it built on Linux, in the program's `packaging/package.sh`:
+`~/.cache/<id>/<id>.log` and on its own output (Start View, starting `<Name>.app/Contents/MacOS/<id>`,
+reads the address there); `--version` and `--help` are answered by the server, no window. All of it built on Linux, in the program's `packaging/package.sh`:
 
 ```sh
 mk=$root/src/view-shell/tools/macapp/mk_macapp.sh
