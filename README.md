@@ -25,6 +25,7 @@
 | `LICENSE.txt` | the freeware license of every View program (English, then Polish); each program's `LICENSE` is a copy of it (CAD View: the GPL, its own) | below |
 | `tools/third_party.mjs` | THIRD-PARTY-NOTICES of a package: Node.js, the production node_modules, what the page bundles, with their licenses' texts | below |
 | `tools/mk_release.sh` | a release: the packages through the gate, the manual's PDFs, the notes with the SHA-256 table and the short list of changes, published on GitHub | below |
+| `tools/macapp/`, `server/launcher.ts` | the macOS application of a release, `<id>-<version>-macos-<arch>.zip` with `<Name>.app` (its own window, WKWebView): `mk_macapp.sh` builds it on Linux (zig, rcodesign), `watchLauncher(stop)` ends the server with its window | below |
 | `docs/testy-manualne-wspolne.md` | the family's manual test plan (Polish): install, start and end, the address guard, update, About, the window, theme and language, help, touch, a lost server; cases `TM-WSP-…` the programs' own plans refer to | below |
 | `tools/chromium.mjs` | the Chromium of a program's browser tests (`e2e/harness.ts`): `VIEW_CHROMIUM`, the program's own variable, else Playwright's own, else the newest installed | below |
 | `tools/tm/` | manual tests driven by an agent on Linux: the program on Xvfb, Chromium by Playwright (`stg.py`), the tester's brief (`BRIEF.md`) | `tools/tm/README.md` |
@@ -92,6 +93,41 @@ build at a time, the SSD's temperature watched), named after the repository; the
 # the release: View-Shell's tools/mk_release.sh (the submodule src/view-shell)
 cd "$(dirname "$0")/.." && exec src/view-shell/tools/mk_release.sh "$@"
 ```
+
+## The macOS application
+
+`tools/macapp/` makes of a program's macOS stage (`lib/<id>` with Node.js for macOS, the
+same as in the `.tar.gz` with `install.sh`) the application `<Name>.app`, in the release as
+`<id>-<version>-macos-<arch>.zip`: unpacked by the Finder, dragged into Applications, opened
+from the Dock, the first time through System Settings › Privacy & Security › Open Anyway (not
+notarized by Apple). Its program is `launcher.c`, plain C over the Objective-C runtime (AppKit
+and WebKit opened with dlopen, no SDK of Apple): it starts `lib/<id>/bin/<id>.js --no-open`,
+shows the address the server prints (`listening on http://…`) in a window of its own
+(WKWebView), links elsewhere in the default browser, the page's file window, alert, confirm
+and prompt as the panels of macOS, downloads into ~/Downloads, the server's log in
+`~/.cache/<id>/<id>.log`. All of it built on Linux, in the program's `packaging/package.sh`:
+
+```sh
+mk=$root/src/view-shell/tools/macapp/mk_macapp.sh
+"$mk" app --id cad-viewer --name "CAD View" --version "$version" --num "$win_num" --arch "$mac_arch" \
+    --lib "$mac_stage/lib" --icon "$root/packaging/cad-viewer.svg" --out "$work/mac/app/CAD View.app" \
+    --file "$mac_stage/LICENSE.txt" --file "$mac_stage/THIRD-PARTY-NOTICES.txt" --file "$mac_stage/COPYRIGHT.txt"
+"$mk" zip "$work/mac/app/CAD View.app" "$dist/$mac_name.zip"     # make mac
+```
+
+zig (0.17.1 of ziglang.org, checked against its index; `ZIG`: your own) and rcodesign (0.29.0,
+its SHA-256 pinned) are downloaded once into `~/.cache/view-shell-macapp` (`MACAPP_CACHE`); the
+icon is drawn from the program's SVG with ImageMagick. `--plist-extra` adds keys of the
+program's own to Info.plist (Mosaic View: the Photos library). The server ends with the window:
+
+```ts
+import { watchLauncher } from "../view-shell/server/launcher.js";
+watchLauncher(stop);   // after the server listens; nothing besides the macOS app
+```
+
+`upgrade/` knows such an install (`macapp`): the newer `.zip` of the release unpacked next to
+the bundle and put in its place, the app started again. `tools/mk_release.sh` describes the
+`.zip` in the notes. `mk_macapp.sh --help` says the rest.
 
 ## The browser of the browser tests
 

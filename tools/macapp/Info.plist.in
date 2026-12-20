@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- the Info.plist of a View program's .app, filled in by mk_macapp.sh (@…@) -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>@NAME@</string>
+	<key>CFBundleName</key>
+	<string>@NAME@</string>
+	<key>CFBundleExecutable</key>
+	<string>@ID@</string>
+	<key>CFBundleIconFile</key>
+	<string>@ID@</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.arkadiuszraj.@ID@</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@NUM@</string>
+	<key>CFBundleVersion</key>
+	<string>@NUM@</string>
+	<key>CFBundleGetInfoString</key>
+	<string>@VERSION@</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>@CATEGORY@</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Arkadiusz Raj (hijax_pl)</string>
+	<!-- the page comes from the server of the app, http://127.0.0.1:<port> -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+@EXTRA@</dict>
+</plist>
