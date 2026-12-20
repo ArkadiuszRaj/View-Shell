@@ -182,5 +182,5 @@ case "$cmd" in
     icns) make_icns "${1:?the icon}" "${2:?the .icns}" ;;
     zig) zig_tool ;;
     rcodesign) rcodesign_tool ;;
-    *) sed -n '2,30p' "$0"; exit 2 ;;
+    *) sed -n '2,29p' "$0"; exit 2 ;;
 esac
