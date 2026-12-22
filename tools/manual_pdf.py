@@ -147,7 +147,7 @@ pre code { background: none; padding: 0; font-size: 8pt; line-height: 1.35; }
 table { border-collapse: collapse; width: 100%%; margin: 2pt 0 8pt; font-size: 8.8pt; line-height: 1.32; }
 thead { display: table-header-group; }
 th { text-align: left; background: #e6ebf0; border-bottom: 0.3mm solid #8a96a3; padding: 3pt 5pt; }
-td { border-bottom: 0.15mm solid #cbd2d9; padding: 2.5pt 5pt; vertical-align: top; }
+td { border-bottom: 0.15mm solid #cbd2d9; padding: 2.5pt 5pt; vertical-align: top; hyphens: manual; overflow-wrap: break-word; }
 tr { break-inside: avoid; }
 td code, th code { font-size: 8pt; }
 
