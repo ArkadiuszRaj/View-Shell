@@ -3,7 +3,7 @@
 // double taps, a drag, a swipe.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GestureCore, type GestureHandlers, type GestureOptions, HOLD_MS } from "./gestures";
+import { GestureCore, type GestureHandlers, type GestureOptions, HOLD_MS, WHEEL_GAP_MS, WheelSort, wheelPixels } from "./gestures";
 
 function setup(opts: GestureOptions = {}, more: Partial<GestureHandlers<string>> = {}) {
   const log: string[] = [];
@@ -123,5 +123,34 @@ describe("the gestures", () => {
     g.move(p(1, 200, 100), "e");
     g.up(p(1, 200, 100), "e");
     expect(log).toEqual(["swipe right"]);
+  });
+});
+
+describe("the wheel told from a touchpad", () => {
+  const w = (t: number, deltaY: number, more: Partial<WheelEvent> = {}) => ({ ctrlKey: false, metaKey: false, deltaMode: 0, deltaX: 0, deltaY, timeStamp: t, ...more });
+
+  it("a mouse's notch zooms, a touchpad's two fingers pan, a pinch (Ctrl) zooms", () => {
+    const s = new WheelSort();
+    expect(s.of(w(0, 100))).toBe("zoom");
+    expect(s.of(w(1000, 3))).toBe("pan");
+    expect(s.of(w(2000, 2, { deltaX: 1 }))).toBe("pan");
+    expect(s.of(w(3000, 1.5, { ctrlKey: true }))).toBe("zoom");
+    expect(s.of(w(4000, 3, { metaKey: true }))).toBe("zoom");
+    // Firefox: lines
+    expect(s.of(w(5000, 3, { deltaMode: 1 }))).toBe("zoom");
+  });
+
+  it("a movement keeps what it began as: a fast stroke stays a pan, a turned wheel a zoom", () => {
+    const s = new WheelSort();
+    expect(s.of(w(0, 4))).toBe("pan");
+    expect(s.of(w(16, 120))).toBe("pan");
+    expect(s.of(w(16 + WHEEL_GAP_MS + 1, 120))).toBe("zoom");
+    expect(s.of(w(16 + WHEEL_GAP_MS + 20, 2))).toBe("zoom");
+  });
+
+  it("steps in pixels: lines and pages too", () => {
+    expect(wheelPixels({ deltaMode: 0, deltaX: 2, deltaY: -5 })).toEqual([2, -5]);
+    expect(wheelPixels({ deltaMode: 1, deltaX: 0, deltaY: 3 })).toEqual([0, 48]);
+    expect(wheelPixels({ deltaMode: 2, deltaX: 0, deltaY: 1 }, 600)).toEqual([0, 600]);
   });
 });

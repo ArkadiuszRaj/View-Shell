@@ -6,7 +6,8 @@
 // effect; the pinch's events do not reach the canvas's own handlers); a finger held still 500 ms
 // (the right click: a menu, the end of a measurement); a tap and a double tap (a double click is
 // the same); one pointer dragging (the hand tool); a quick sideways swipe (the next photo); the
-// wheel (and a touchpad's pinch, which comes as the wheel with Ctrl). The canvas keeps its own
+// wheel (and a touchpad's pinch, which comes as the wheel with Ctrl, or as Safari's gesture
+// events; with `onScroll` a touchpad's two fingers pan, WheelSort). The canvas keeps its own
 // handlers for one finger and for the mouse; the hook listens before them (the capture phase).
 
 import { useEffect, useRef } from "react";
@@ -38,8 +39,47 @@ export interface GestureHandlers<E = PointerEvent> {
   onDragEnd?: (dx: number, dy: number, ms: number, e: E) => void;
   /** a finger swept quickly sideways */
   onSwipe?: (dir: "left" | "right", e: E) => void;
-  /** the wheel, at (x, y) in the element (the page does not scroll) */
+  /**
+   * the wheel, at (x, y) in the element (the page does not scroll); with an `onScroll`, only
+   * what zooms: a mouse's wheel, Ctrl or ⌘ with the wheel, a touchpad's pinch
+   */
   onWheel?: (e: WheelEvent, x: number, y: number) => void;
+  /**
+   * a touchpad's two fingers moved together (by dx, dy pixels, as the page would scroll):
+   * the view to pan, not to zoom (`WheelSort`); without it every wheel goes to `onWheel`
+   */
+  onScroll?: (dx: number, dy: number, e: WheelEvent) => void;
+}
+
+/** wheel events closer than this are one movement (a mouse's turn, a touchpad's stroke) */
+export const WHEEL_GAP_MS = 200;
+/** a first step this big, straight up or down, is a mouse's notch (a touchpad's begins small) */
+export const NOTCH_PX = 50;
+
+/**
+ * A touchpad's scroll told from a mouse's wheel and a pinch. A pinch comes as the wheel with
+ * Ctrl (Chrome, Edge, Firefox; Ctrl or ⌘ with a mouse's wheel zooms too): zoom. A mouse's
+ * wheel steps by lines (Firefox) or by a notch of 50 px and more, straight up or down: zoom.
+ * A touchpad's two fingers begin with small steps, often sideways too: pan. A movement keeps
+ * what its first event was (a fast stroke grows big steps, a turned wheel stays a wheel).
+ */
+export class WheelSort {
+  private last = -Infinity;
+  private kind: "zoom" | "pan" = "zoom";
+
+  of(e: Pick<WheelEvent, "ctrlKey" | "metaKey" | "deltaMode" | "deltaX" | "deltaY" | "timeStamp">): "zoom" | "pan" {
+    const going = e.timeStamp - this.last < WHEEL_GAP_MS;
+    this.last = e.timeStamp;
+    if (e.ctrlKey || e.metaKey) return (this.kind = "zoom");
+    if (going) return this.kind;
+    return (this.kind = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= NOTCH_PX) ? "zoom" : "pan");
+  }
+}
+
+/** a wheel's step in pixels (Firefox steps by lines or pages) */
+export function wheelPixels(e: Pick<WheelEvent, "deltaMode" | "deltaX" | "deltaY">, page = 800): [number, number] {
+  const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? page : 1;
+  return [e.deltaX * k, e.deltaY * k];
 }
 
 export interface GestureOptions {
@@ -280,11 +320,50 @@ export function usePointerGestures(el: HTMLElement | null, handlers: GestureHand
     };
     const move = (e: PointerEvent) => own(e, core.move(at(e), e));
     const up = (e: PointerEvent) => own(e, core.up(at(e), e, e.type === "pointercancel"));
+    const sort = new WheelSort();
     const wheel = (e: WheelEvent) => {
-      if (!h.current.onWheel) return;
+      const { onWheel, onScroll } = h.current;
+      if (!onWheel && !onScroll) return;
       e.preventDefault();
+      if (onScroll && sort.of(e) === "pan") {
+        const [dx, dy] = wheelPixels(e, el.clientHeight);
+        // Shift with a vertical stroke: sideways (as the page would)
+        onScroll(e.shiftKey && !dx ? dy : dx, e.shiftKey && !dx ? 0 : dy, e);
+        return;
+      }
+      if (!onWheel) return;
       const r = el.getBoundingClientRect();
-      h.current.onWheel(e, e.clientX - r.left, e.clientY - r.top);
+      onWheel(e, e.clientX - r.left, e.clientY - r.top);
+    };
+    // Safari (the macOS application's WKWebView): a touchpad's pinch comes as its gesture
+    // events, not as the wheel with Ctrl; the page would zoom itself
+    type Pinch = UIEvent & { scale: number; clientX: number; clientY: number };
+    let scale = 0;
+    let mid: [number, number] = [0, 0];
+    const gestureStart = (e: Event) => {
+      e.preventDefault();
+      if (!h.current.onPinch || core.pinching) return;
+      const g = e as Pinch;
+      const r = el.getBoundingClientRect();
+      scale = g.scale || 1;
+      mid = [g.clientX - r.left, g.clientY - r.top];
+      h.current.onPinchStart?.();
+    };
+    const gestureChange = (e: Event) => {
+      e.preventDefault();
+      if (!scale || !h.current.onPinch) return;
+      const g = e as Pinch;
+      const r = el.getBoundingClientRect();
+      const now: [number, number] = [g.clientX - r.left, g.clientY - r.top];
+      h.current.onPinch(g.scale / scale, now[0], now[1], now[0] - mid[0], now[1] - mid[1]);
+      scale = g.scale || scale;
+      mid = now;
+    };
+    const gestureEnd = (e: Event) => {
+      e.preventDefault();
+      if (!scale) return;
+      scale = 0;
+      h.current.onPinchEnd?.();
     };
     // the browser's double click after a finger's double tap: onDoubleTap had it
     const dbl = (e: MouseEvent) => {
@@ -301,6 +380,9 @@ export function usePointerGestures(el: HTMLElement | null, handlers: GestureHand
     el.addEventListener("pointerup", up, true);
     el.addEventListener("pointercancel", up, true);
     el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("gesturestart", gestureStart);
+    el.addEventListener("gesturechange", gestureChange);
+    el.addEventListener("gestureend", gestureEnd);
     el.addEventListener("contextmenu", menu, true);
     el.addEventListener("dblclick", dbl, true);
     return () => {
@@ -310,6 +392,9 @@ export function usePointerGestures(el: HTMLElement | null, handlers: GestureHand
       el.removeEventListener("pointerup", up, true);
       el.removeEventListener("pointercancel", up, true);
       el.removeEventListener("wheel", wheel);
+      el.removeEventListener("gesturestart", gestureStart);
+      el.removeEventListener("gesturechange", gestureChange);
+      el.removeEventListener("gestureend", gestureEnd);
       el.removeEventListener("contextmenu", menu, true);
       el.removeEventListener("dblclick", dbl, true);
     };
