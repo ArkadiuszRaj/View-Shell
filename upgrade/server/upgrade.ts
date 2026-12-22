@@ -437,6 +437,13 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
 
   let progress: UpgradeState["progress"];
   let restart: (() => void) | undefined;
+  /**
+   * Windows: the helper, started as soon as the page says go, before the answer: the page then
+   * closes its window, and the job of <id>.exe ends this server with it. Started by the 300 ms
+   * timer (a server busy longer than the page's 800 ms, the timer late), it never ran: the
+   * program closed, nothing installed, nothing started, no <id>-upgrade.log
+   */
+  let launch: (() => void) | undefined;
 
   const state = (): UpgradeState => {
     const s = settings();
@@ -553,12 +560,14 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
       const helper = path.join(dl, `${o.id}-upgrade-${Date.now()}.exe`);
       copyFileSync(exe, helper);
       const launcher = process.env.VIEW_LAUNCHER_PID ?? "0";
-      // started before the stop: the window of <id>.exe may close first (the page closes it), and
-      // its job ends this server with it, so a helper started after the stop never ran
-      restart = () => {
-        spawn(helper, ["--run-upgrade", String(process.pid), launcher, setup, exe, ...args], { detached: true, stdio: "ignore" }).unref();
-        o.stop();
-      };
+      // started before the stop, before the answer to the page (launch): the window of <id>.exe
+      // may close first (the page closes it), and its job ends this server with it; the helper
+      // waits for this process to end
+      launch = () =>
+        spawn(helper, ["--run-upgrade", String(process.pid), launcher, setup, exe, ...args], { detached: true, stdio: "ignore" })
+          .on("error", (e) => console.error(`upgrade: ${helper} did not start: ${e.message}`))
+          .unref();
+      restart = () => o.stop();
       // fetched only: the installer runs once this one is gone
       progress = { ...progress!, ready: true, onRestart: true };
       return;
@@ -635,6 +644,13 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
     // a moment for the answer to reach the page; once (every open page asks on Windows)
     const go = restart;
     restart = () => {};
+    try {
+      launch?.();
+    } catch (e) {
+      restart = go; // the page may ask again
+      return reply.code(500).send({ error: `the upgrade could not be started: ${(e as Error).message}` });
+    }
+    launch = undefined;
     setTimeout(go, 300);
     return { ok: true };
   });
