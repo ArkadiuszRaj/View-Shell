@@ -191,6 +191,12 @@ def build(root: Path, lang: str, config: dict, version: str):
         extension_configs={"toc": {"slugify": slugify_unicode}},
     )
     body = md.convert(text)
+    # inline code breaks after - _ . / \ first, so a file name in a narrow cell keeps its words
+    # whole ("x86_64." / "AppImage", not "x86_64.AppImag" / "e": overflow-wrap: anywhere broke
+    # it inside the word, and Part View v0.9's English manual failed the readability check)
+    body = re.sub(r"(?<!<pre>)<code>(.*?)</code>",
+                  lambda m: "<code>" + re.sub(r"([-_./\\])(?=\w)", r"\1<wbr>", m.group(1)) + "</code>",
+                  body, flags=re.S)
 
     # The title is the cover's; what stands before the first chapter is the introduction.
     title = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S)
