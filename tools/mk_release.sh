@@ -18,6 +18,10 @@
 #
 #   RELEASE_TARGETS (environment): the make targets of the packages, default "packages";
 #                 PC-View with its ARM agents: RELEASE_TARGETS="packages agents-arm"
+#   MAC_EXTRA_ARCHES (environment or tools/release.conf): the macOS packages beside Apple
+#                 silicon's, default "x64" (an Intel Mac): `make mac MAC_ARCH=<arch>` once
+#                 more, the gate not run again; "" for none. Only where the Makefile has a
+#                 target `mac` that takes MAC_ARCH (CAM View has none: no macOS)
 #   tools/release.conf (optional, sourced): NAME= the name the packages begin with, when there
 #                 is no package.json (ciq-worker-project: NAME=ciq); RELEASE_TARGETS= as above;
 #                 RELEASE_REPO= where the GitHub Release goes (owner/name); a function
@@ -184,6 +188,17 @@ if ! make --no-print-directory "${TARGETS[@]}" DIST="$OUT" ARTEFACTS="$OUT" > "$
     tail -40 "$OUT/make.log" >&2
     die "make ${TARGETS[*]} FAILED -- no release (the log above, all of it in $OUT/make.log)"
 fi
+# the macOS packages of the other processors (an Intel Mac): the same program, Node.js of
+# that processor; `make -o test -o build`: the gate has passed and dist/ is built
+if grep -q '^mac:' Makefile 2>/dev/null && grep -q 'MAC_ARCH' Makefile; then
+    for a in ${MAC_EXTRA_ARCHES-x64}; do
+        say "make mac MAC_ARCH=$a -> $OUT ..."
+        if ! make --no-print-directory -o test -o build mac MAC_ARCH="$a" DIST="$OUT" ARTEFACTS="$OUT" >> "$OUT/make.log" 2>&1; then
+            tail -40 "$OUT/make.log" >&2
+            die "make mac MAC_ARCH=$a FAILED -- no release (the log above, all of it in $OUT/make.log)"
+        fi
+    done
+fi
 GATE_RESULT="PASS"
 say "gate and packages: PASS"
 
@@ -224,11 +239,12 @@ use() {
     case "$f" in
         *.AppImage)   echo "- \`$f\`: Linux, no installation: \`chmod +x $f && ./$f\` (or let Start View fetch it)" ;;
         *-setup.exe)  echo "- \`$f\`: Windows, the installer (per user, no administrator)" ;;
-        *-macos-*.zip) echo "- \`$f\`: macOS (Apple silicon), the app: open it in the Finder and drag the app into Applications; not notarized by Apple, so the first time System Settings › Privacy & Security › Open Anyway" ;;
+        *-macos-*.zip) a=${f##*-macos-}; a=${a%.zip}; [[ $a == arm64 ]] && a="Apple silicon" || a="Intel"
+                      echo "- \`$f\`: macOS ($a), the app: open it in the Finder and drag the app into Applications; not notarized by Apple, so the first time System Settings › Privacy & Security › Open Anyway" ;;
         *.zip)        echo "- \`$f\`: Windows, unpacked anywhere (or let Start View fetch it)" ;;
         *.deb)        echo "- \`$f\`: Debian/Ubuntu, system-wide: \`sudo apt install ./$f\`" ;;
         *-macos-*.tar.gz) a=${f##*-macos-}; a=${a%.tar.gz}
-                      echo "- \`$f\`: macOS, $a (arm64: Apple silicon), in the Terminal: \`tar xzf $f && ${f%.tar.gz}/install.sh\` (\`--user\`: without sudo); README-macOS.txt in it" ;;
+                      echo "- \`$f\`: macOS, $a (arm64: Apple silicon, x64: Intel), in the Terminal: \`tar xzf $f && ${f%.tar.gz}/install.sh\` (\`--user\`: without sudo); README-macOS.txt in it" ;;
         *)            echo "- \`$f\`" ;;
     esac
 }
