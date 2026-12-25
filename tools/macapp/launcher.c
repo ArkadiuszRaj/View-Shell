@@ -12,7 +12,8 @@
 //   - the server is in a process group of its own, ended (SIGTERM) when this program ends; should
 //     this one end abruptly, the server sees it (VIEW_LAUNCHER_PID, View-Shell server/launcher.ts)
 //     and ends too
-//   - what the server prints goes to ~/.cache/<id>/<id>.log; an error before any page: said
+//   - what the server prints goes to ~/.cache/<id>/<id>.log (or $VIEW_LAUNCHER_LOG); an error
+//     before any page: said
 //   - the server ends (an error): the window closes
 //   - links elsewhere (GitHub, target=_blank): the default browser
 //   - the page's file window (<input type=file>, a folder too), alert, confirm and prompt: the
@@ -596,6 +597,11 @@ int main(int argc, char **argv)
     else snprintf(dir, sizeof(dir), "%s/.cache/%s", home ? home : "/tmp", APP_ID);
     mkdirs(dir);
     snprintf(logpath, sizeof(logpath), "%s/%s.log", dir, APP_ID);
+    // another log, named by who started this one (Start View's SELstart: this same program with
+    // --set sel, whose log must not take the place of Start View's own); not passed on
+    const char *other = getenv("VIEW_LAUNCHER_LOG");
+    if(other && *other) snprintf(logpath, sizeof(logpath), "%s", other);
+    unsetenv("VIEW_LAUNCHER_LOG");
     logfile = fopen(logpath, "w");
 
     if(!load_runtime()) { note("no AppKit or WebKit"); return 1; }
