@@ -17,7 +17,9 @@
 // - Windows installer (<dir>\uninstall.exe): its setup.exe run silently once this process is
 //   gone (its files are in use until then): the page says "fetched", not "installed"
 // - macOS (install.sh of the tar.gz in /opt/<id> or ~/.local/opt/<id>): the new install.sh
-//   (osascript with administrator privileges for /opt)
+//   (osascript with administrator privileges for /opt); a release without the tar.gz (a program
+//   of a window only): its application of the .zip into Applications, opened, the old folder and
+//   its link on the PATH removed once this one stops
 // - macOS application (<name>.app dragged out of the release's .zip, e.g. into Applications): the
 //   new .app of the .zip copied next to it and put in its place (osascript with administrator
 //   privileges only when its folder is not the user's to change), then opened anew
@@ -174,7 +176,11 @@ export function assetFor(id: string, kind: Install, names: string[], arch = proc
         : kind === "windows" && arch === "x64"
           ? new RegExp(`^${esc}-[0-9][^/]*-win64-setup\\.exe$`)
           : kind === "mac" && (arch === "arm64" || arch === "x64")
-            ? new RegExp(`^${esc}-[0-9][^/]*-macos-${arch}\\.tar\\.gz$`)
+            ? // the tar.gz; a release without it (a program of a window only): its application, the
+              // .zip, into Applications in place of the tar.gz's folder
+              names.some((n) => new RegExp(`^${esc}-[0-9][^/]*-macos-${arch}\\.tar\\.gz$`).test(n))
+              ? new RegExp(`^${esc}-[0-9][^/]*-macos-${arch}\\.tar\\.gz$`)
+              : new RegExp(`^${esc}-[0-9][^/]*-macos-${arch}\\.zip$`)
             : kind === "macapp" && (arch === "arm64" || arch === "x64")
               ? new RegExp(`^${esc}-[0-9][^/]*-macos-${arch}\\.zip$`)
               : undefined;
@@ -362,6 +368,29 @@ export const MAC_APP_SH = [
   'rm -rf "$3.old"',
 ].join("\n");
 
+/**
+ * The application of the .zip put into a folder ($3: /Applications), beside any other: $1 the
+ * .zip, $2 its SHA-256. Checked and unpacked as MAC_APP_SH; prints where the application is.
+ */
+export const MAC_APP_INTO_SH = [
+  "set -e",
+  'd=$(mktemp -d /private/tmp/upgrade.XXXXXX); trap \'rm -rf "$d"\' EXIT',
+  'cp -- "$1" "$d/package.zip"',
+  '[ "$(/usr/bin/shasum -a 256 "$d/package.zip" | cut -d" " -f1)" = "$2" ] || { echo "the package is not the one checked" >&2; exit 1; }',
+  '/usr/bin/ditto -x -k "$d/package.zip" "$d/new"',
+  'for a in "$d"/new/*.app; do [ -f "$a/Contents/Info.plist" ] && break; done',
+  '[ -f "$a/Contents/Info.plist" ] || { echo "the package has no application" >&2; exit 1; }',
+  'mkdir -p "$3"; b="$3/$(basename "$a")"',
+  'rm -rf "$b.new"; /usr/bin/ditto "$a" "$b.new"',
+  'rm -rf "$b.old"; [ ! -e "$b" ] || mv "$b" "$b.old"',
+  'mv "$b.new" "$b" || { [ ! -e "$b.old" ] || mv "$b.old" "$b"; exit 1; }',
+  'rm -rf "$b.old"',
+  'echo "$b"',
+].join("\n");
+
+/** the tar.gz's folder ($1) and its link on the PATH ($2, only when it is the folder's) removed */
+export const MAC_UNINSTALL_SH = '/bin/rm -rf "$1"; case "$(/usr/bin/readlink "$2")" in "$1"/*) /bin/rm -f "$2" ;; esac';
+
 /** a fetch that gives nothing for this long is given up (the page can ask again) */
 const STALL_MS = 60_000;
 
@@ -391,6 +420,11 @@ const writable = (p: string) => {
 const run = (cmd: string, args: string[]) =>
   new Promise<void>((resolve, reject) =>
     execFile(cmd, args, { windowsHide: true, maxBuffer: 1 << 24 }, (err, _o, stderr) => (err ? reject(new Error(`${cmd}: ${(stderr || err.message).trim().split("\n").slice(-2).join(" ")}`)) : resolve())),
+  );
+
+const runOut = (cmd: string, args: string[]) =>
+  new Promise<string>((resolve, reject) =>
+    execFile(cmd, args, { windowsHide: true, maxBuffer: 1 << 24 }, (err, out, stderr) => (err ? reject(new Error(`${cmd}: ${(stderr || err.message).trim().split("\n").slice(-2).join(" ")}`)) : resolve(out))),
   );
 
 export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrade {
@@ -571,6 +605,31 @@ export function registerUpgrade(app: FastifyInstance, o: UpgradeOptions): Upgrad
       // fetched only: the installer runs once this one is gone
       progress = { ...progress!, ready: true, onRestart: true };
       return;
+    } else if (kind === "mac" && name.endsWith(".zip")) {
+      // from the tar.gz to the application: into Applications (the user's own when not allowed there)
+      const prefix = path.resolve(o.root, "..", "..");
+      const user = prefix.startsWith(path.join(os.homedir(), ".local"));
+      const part = await fetchPackage(r, name, dl);
+      let bundle: string;
+      try {
+        const into = writable("/Applications") ? "/Applications" : path.join(os.homedir(), "Applications");
+        bundle = (await runOut("/bin/sh", ["-c", MAC_APP_INTO_SH, "sh", part, shaInNotes(r.notes, name)!, into])).trim().split("\n").pop()!;
+      } finally {
+        rmSync(part, { force: true });
+      }
+      const link = user ? path.join(os.homedir(), ".local", "bin", o.id) : `/usr/local/bin/${o.id}`;
+      // the application opened, then the old folder removed (/opt: macOS asks for the password)
+      const cleanup = user
+        ? '/bin/sh -c "$UN" sh "$p" "$l"'
+        : `/usr/bin/osascript -e 'on run argv' -e 'do shell script "/bin/sh -c " & quoted form of (item 1 of argv) & " sh " & quoted form of (item 2 of argv) & " " & quoted form of (item 3 of argv) with administrator privileges' -e 'end run' "$UN" "$p" "$l"`;
+      restart = () => {
+        spawn("/bin/sh", ["-c", `b=$1 p=$2 l=$3; shift 3; /usr/bin/open -n "$b" --args "$@"; /bin/sleep 2; ${cleanup}`, "sh", bundle, prefix, link, ...args], {
+          detached: true,
+          stdio: "ignore",
+          env: { ...process.env, UN: MAC_UNINSTALL_SH },
+        }).unref();
+        o.stop();
+      };
     } else if (kind === "mac") {
       const prefix = path.resolve(o.root, "..", "..");
       const part = await fetchPackage(r, name, dl);

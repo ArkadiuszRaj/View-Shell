@@ -15,6 +15,8 @@ describe("upgrade", () => {
     expect(assetFor("fits-viewer", "macapp", names, "arm64")).toBe("fits-viewer-1.3-macos-arm64.zip");
     expect(assetFor("fits-viewer", "macapp", names, "x64")).toBeUndefined();
     expect(assetFor("fits-viewer", "other", names, "x64")).toBeUndefined();
+    // the tar.gz's installation, a release of the .zip alone: the application
+    expect(assetFor("fits-viewer", "mac", ["fits-viewer-1.4-macos-x64.zip", "fits-viewer-1.4-macos-arm64.zip"], "x64")).toBe("fits-viewer-1.4-macos-x64.zip");
     expect(assetFor("fits", "appimage", names, "x64")).toBeUndefined();
   });
   it("compares versions by their numbers", () => {
