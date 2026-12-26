@@ -15,7 +15,8 @@
 //   - what the server prints goes to ~/.cache/<id>/<id>.log (or $VIEW_LAUNCHER_LOG); an error
 //     before any page: said
 //   - the server ends (an error): the window closes
-//   - links elsewhere (GitHub, target=_blank): the default browser
+//   - links elsewhere (GitHub, target=_blank): the default browser; window.open of the page's own
+//     address: another window of this program (SELforge's New window)
 //   - the page's file window (<input type=file>, a folder too), alert, confirm and prompt: the
 //     panels of macOS; its downloads (the export): ~/Downloads, as Safari does
 //   - what the server prints also goes to this program's own output: a program that started the
@@ -284,10 +285,13 @@ static void will_terminate(id self, SEL s, id n) { (void)self; (void)s; (void)n;
 
 static void title_changed(id self, SEL s, id keyPath, id object, id change, void *context)
 {
-    (void)self; (void)s; (void)keyPath; (void)object; (void)change; (void)context;
-    id title = call(webview, "title");
+    (void)self; (void)s; (void)keyPath; (void)change; (void)context;
+    // the web view of any window: the title of its own
+    id w = call(object, "window");
+    if(!w) return;
+    id title = call(object, "title");
     const char *t = cstr(title);
-    MSG(void, id)(window, SL("setTitle:"), t && *t ? title : str(APP_NAME));
+    MSG(void, id)(w, SL("setTitle:"), t && *t ? title : str(APP_NAME));
 }
 
 enum { POLICY_CANCEL = 0, POLICY_ALLOW = 1, POLICY_DOWNLOAD = 2 };
@@ -408,16 +412,24 @@ static void js_prompt(id self, SEL s, id wv, id prompt, id text, id frame, void 
     INVOKE(handler, id)(handler, r == 1000 ? call(field, "stringValue") : NULL);
 }
 
+static id open_window(id config, id after);
+
+/** window.open of the page: its own address another window of this program (SELforge's New
+ *  window), one elsewhere the default browser */
 static id new_webview(id self, SEL s, id wv, id config, id action, id features)
 {
-    (void)self; (void)s; (void)wv; (void)config; (void)features;
+    (void)self; (void)s; (void)features;
     const char *u = url_of_action(action);
+    if(u && (!strncmp(u, "http://", 7) || !strncmp(u, "https://", 8)) && own(u)) {
+        note("another window: %.200s", u);
+        return open_window(config, call(wv, "window"));
+    }
     if(u && !own(u)) open_elsewhere(u);
     else note("a window of the page not opened: %.200s", u ? u : "");
     return NULL;
 }
 
-static void page_closed(id self, SEL s, id wv) { (void)self; (void)s; (void)wv; MSG(void)(window, SL("performClose:")); }
+static void page_closed(id self, SEL s, id wv) { (void)self; (void)s; MSG(void, id)(call(wv, "window"), SL("performClose:"), NULL); }
 
 static void page_crashed(id self, SEL s, id wv)
 {
@@ -499,31 +511,64 @@ static void make_menu(void)
     MSG(void, id)(app, SL("setWindowsMenu:"), m);
 }
 
+/**
+ * A window and its web view: the first one (after: NULL), its place kept by name; another one
+ * (window.open of the page: WebKit's configuration given, WebKit loads the address) a step below
+ * and right of `after`. Each one is kept to the end (not released when closed).
+ */
+/** the frame of a window: a struct of 32 bytes, returned through objc_msgSend_stret on x86_64 */
+static Rect frame_of(id w)
+{
+#if defined(__x86_64__)
+    static void (*stret)(Rect *, id, SEL);
+    if(!stret) *(void **)&stret = dlsym(RTLD_DEFAULT, "objc_msgSend_stret");
+    Rect r = { 0, 0, 1400, 900 };
+    if(stret) stret(&r, w, SL("frame"));
+    return r;
+#else
+    return MSG(Rect)(w, SL("frame"));
+#endif
+}
+
+static id open_window(id config, id after)
+{
+    Rect r = { 0, 0, 1400, 900 };
+    id wv = MSG(id, Rect, id)(call(CLS("WKWebView"), "alloc"), SL("initWithFrame:configuration:"), r, config);
+    MSG(void, id)(wv, SL("setNavigationDelegate:"), delegate);
+    MSG(void, id)(wv, SL("setUIDelegate:"), delegate);
+    // Safari › Develop can inspect the page (macOS 13.3 and later)
+    if(responds(wv, "setInspectable:")) MSG(void, BOOL_)(wv, SL("setInspectable:"), 1);
+    MSG(void, id, id, unsigned long, void *)(wv, SL("addObserver:forKeyPath:options:context:"), delegate, str("title"), 1, NULL);
+
+    // titled, closable, miniaturizable, resizable; buffered
+    id w = MSG(id, Rect, unsigned long, unsigned long, BOOL_)(call(CLS("NSWindow"), "alloc"), SL("initWithContentRect:styleMask:backing:defer:"), r, 15, 2, 0);
+    MSG(void, BOOL_)(w, SL("setReleasedWhenClosed:"), 0);
+    MSG(void, long)(w, SL("setTabbingMode:"), 2); // no tabs
+    MSG(void, id)(w, SL("setTitle:"), str(APP_NAME));
+    MSG(void, Size)(w, SL("setContentMinSize:"), (Size){ 800, 560 });
+    MSG(void, id)(w, SL("setContentView:"), wv);
+    if(after) {
+        Rect f = frame_of(after);
+        MSG(void, Rect, BOOL_)(w, SL("setFrame:display:"), f, 0);
+        // the top left corner of the other one, 24 points right and down
+        MSG(void, Size)(w, SL("setFrameTopLeftPoint:"), (Size){ f.x + 24, f.y + f.h - 24 });
+    } else {
+        // where it was the last time
+        if(!MSG(BOOL_, id)(w, SL("setFrameUsingName:"), str(APP_NAME))) call(w, "center");
+        MSG(BOOL_, id)(w, SL("setFrameAutosaveName:"), str(APP_NAME));
+    }
+    MSG(void, id)(w, SL("makeKeyAndOrderFront:"), NULL);
+    MSG(void, BOOL_)(app, SL("activateIgnoringOtherApps:"), 1);
+    return wv;
+}
+
 static void make_window(void)
 {
     id config = make("WKWebViewConfiguration");
     id prefs = call(config, "preferences");
     if(responds(prefs, "setElementFullscreenEnabled:")) MSG(void, BOOL_)(prefs, SL("setElementFullscreenEnabled:"), 1);
-    Rect r = { 0, 0, 1400, 900 };
-    webview = MSG(id, Rect, id)(call(CLS("WKWebView"), "alloc"), SL("initWithFrame:configuration:"), r, config);
-    MSG(void, id)(webview, SL("setNavigationDelegate:"), delegate);
-    MSG(void, id)(webview, SL("setUIDelegate:"), delegate);
-    // Safari › Develop can inspect the page (macOS 13.3 and later)
-    if(responds(webview, "setInspectable:")) MSG(void, BOOL_)(webview, SL("setInspectable:"), 1);
-    MSG(void, id, id, unsigned long, void *)(webview, SL("addObserver:forKeyPath:options:context:"), delegate, str("title"), 1, NULL);
-
-    // titled, closable, miniaturizable, resizable; buffered
-    window = MSG(id, Rect, unsigned long, unsigned long, BOOL_)(call(CLS("NSWindow"), "alloc"), SL("initWithContentRect:styleMask:backing:defer:"), r, 15, 2, 0);
-    MSG(void, BOOL_)(window, SL("setReleasedWhenClosed:"), 0);
-    MSG(void, long)(window, SL("setTabbingMode:"), 2); // no tabs
-    MSG(void, id)(window, SL("setTitle:"), str(APP_NAME));
-    MSG(void, Size)(window, SL("setContentMinSize:"), (Size){ 800, 560 });
-    MSG(void, id)(window, SL("setContentView:"), webview);
-    // where it was the last time
-    if(!MSG(BOOL_, id)(window, SL("setFrameUsingName:"), str(APP_NAME))) call(window, "center");
-    MSG(BOOL_, id)(window, SL("setFrameAutosaveName:"), str(APP_NAME));
-    MSG(void, id)(window, SL("makeKeyAndOrderFront:"), NULL);
-    MSG(void, BOOL_)(app, SL("activateIgnoringOtherApps:"), 1);
+    webview = open_window(config, NULL);
+    window = call(webview, "window");
 }
 
 // ---- the start -----------------------------------------------------------------------------
