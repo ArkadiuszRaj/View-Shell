@@ -190,7 +190,7 @@ export class SshConn {
   client: Client | null = null;
   private sftpP: Promise<SFTPWrapper> | null = null;
   private connecting: Promise<void> | null = null;
-  readonly tunnels = new Map<number, { server: net.Server; info: TunnelInfo }>();
+  readonly tunnels = new Map<number, { server: net.Server; info: TunnelInfo; sockets: Set<net.Socket> }>();
   /** the remote home: where a relative path starts */
   home = "/";
 
@@ -200,7 +200,7 @@ export class SshConn {
   ) {}
 
   get cfg(): SshHostConfig {
-    return hostConfig(this.alias);
+    return this.manager.config(this.alias);
   }
 
   get connected(): boolean {
@@ -383,7 +383,10 @@ export class SshConn {
     await this.ensure();
     for (const t of this.tunnels.values()) if (t.info.remotePort === remotePort && t.info.remoteHost === remoteHost) return t.info;
     const info: TunnelInfo = { localPort: 0, remoteHost, remotePort, host: this.alias, active: 0 };
+    const sockets = new Set<net.Socket>();
     const server = net.createServer((sock) => {
+      sockets.add(sock);
+      sock.on("close", () => sockets.delete(sock));
       sock.pause();
       this.ensure()
         .then(() =>
@@ -415,7 +418,7 @@ export class SshConn {
       if (localPort) throw e;
       info.localPort = await listen(0);
     }
-    this.tunnels.set(info.localPort, { server, info });
+    this.tunnels.set(info.localPort, { server, info, sockets });
     return info;
   }
 
@@ -423,6 +426,8 @@ export class SshConn {
     const t = this.tunnels.get(localPort);
     if (!t) return false;
     t.server.close();
+    // a browser keeps its connection for the next page: closed is closed
+    for (const s of t.sockets) s.destroy();
     this.tunnels.delete(localPort);
     return true;
   }
@@ -444,7 +449,8 @@ export class SshManager {
   private readonly conns = new Map<string, SshConn>();
   private readonly secrets = new Map<string, Secrets>();
 
-  constructor() {
+  /** `config`: where a name leads (a program with hosts of its own beside ~/.ssh/config gives its own) */
+  constructor(readonly config: (alias: string) => SshHostConfig = hostConfig) {
     // a sleep of the computer: every connection open is asked before its next use
     let last = Date.now();
     setInterval(() => {
@@ -481,7 +487,7 @@ export class SshManager {
   /** a connected client to a host, through its jump hosts; SshNeed when something is missing */
   async open(alias: string, depth = 0): Promise<Client> {
     if (depth > 5) throw new Error("ProxyJump: too many hops");
-    const cfg = hostConfig(alias);
+    const cfg = this.config(alias);
     let sock: Duplex | undefined;
     const via: Client[] = [];
     if (cfg.proxyJump) {
@@ -491,13 +497,13 @@ export class SshManager {
       via.push(prev);
       const targets = [...hops.slice(1), alias];
       for (let i = 0; i < targets.length; i++) {
-        const t = i === targets.length - 1 ? cfg : hostConfig(targets[i]);
+        const t = i === targets.length - 1 ? cfg : this.config(targets[i]);
         const ch = await new Promise<ClientChannel>((resolve, reject) =>
           prev.forwardOut("127.0.0.1", 0, t.hostName, t.port, (err, ch) => (err ? reject(err) : resolve(ch))),
         );
         if (i === targets.length - 1) sock = ch;
         else {
-          prev = await this.connectOne(hostConfig(targets[i]), targets[i], ch);
+          prev = await this.connectOne(this.config(targets[i]), targets[i], ch);
           via.push(prev);
         }
       }
