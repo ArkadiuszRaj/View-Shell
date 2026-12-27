@@ -168,7 +168,8 @@ function commandSocket(cmd: string): Duplex {
 }
 
 /** the local X display: its socket and its cookie (xauth), or null */
-function localX11(): { connect: () => net.Socket; cookie?: string } | null {
+/** the X server of this computer (DISPLAY), or null */
+export function localX11(): { connect: () => net.Socket; cookie?: string } | null {
   const display = process.env.DISPLAY;
   if (!display) return null;
   const m = /^(.*):(\d+)(?:\.\d+)?$/.exec(display);
