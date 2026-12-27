@@ -8,7 +8,8 @@ import * as pty from "node-pty";
 /** a shell, wherever it runs */
 export interface Proc {
   onData(f: (s: string) => void): void;
-  onExit(f: (code: number | null) => void): void;
+  /** `lost`: not its own end but its connection's (a shell of another computer) */
+  onExit(f: (code: number | null, lost?: boolean) => void): void;
   write(s: string): void;
   resize(cols: number, rows: number): void;
   pause(): void;
