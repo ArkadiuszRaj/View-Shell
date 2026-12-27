@@ -15,6 +15,8 @@ export interface Proc {
   pause(): void;
   resume(): void;
   kill(): void;
+  /** the shell's process, when it is of this computer */
+  pid?: number;
 }
 
 /** the user's shell: $SHELL, else bash; Windows: %COMSPEC% */
@@ -43,6 +45,7 @@ export function shellProc(o: ShellOptions): Proc {
     env: { ...process.env, TERM: "xterm-256color", COLORTERM: "truecolor", ...o.env } as Record<string, string>,
   });
   return {
+    pid: term.pid,
     onData: (f) => void term.onData(f),
     onExit: (f) => void term.onExit(({ exitCode }) => f(exitCode)),
     write: (s) => term.write(s),
