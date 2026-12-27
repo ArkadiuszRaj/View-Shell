@@ -77,11 +77,12 @@ export interface SerialSettings {
 /**
  * The port opened raw at that rate: what comes from it to the standard output, what goes to
  * the standard input to it. The end of the input (the tab closed) ends the script, and so does
- * the end of the port (the board unplugged, or reset with its USB).
+ * the end of the port (the board unplugged, or reset with its USB). `ready`: a line "open" on the
+ * standard error once the port is open.
  * Linux and macOS: stty names the device with -F there, -f here; macOS also forgets the
  * settings when the last program closes the port, so it is held open (fd 3) and set again.
  */
-export function serialScript(port: string, as: number | SerialSettings): string {
+export function serialScript(port: string, as: number | SerialSettings, ready = false): string {
   const s = typeof as === "number" ? { baud: as } : as;
   // what differs from 8N1 after `raw`: on macOS raw sets 8 bits without parity
   const other = [s.bits === 7 && "cs7", s.stop === 2 && "cstopb", s.parity === "even" && "parenb -parodd", s.parity === "odd" && "parenb parodd", s.flow === "rtscts" && "crtscts", s.flow === "xonxoff" && "ixon ixoff"];
@@ -92,6 +93,7 @@ export function serialScript(port: string, as: number | SerialSettings): string 
     `stty $f "$p" ${settings} || exit 1`,
     `exec 3<> "$p" || exit 1`,
     `stty ${settings} <&3 || exit 1`,
+    ...(ready ? ["echo open >&2"] : []),
     // the input is kept as 4: a program in the background gets none of its own
     `exec 4<&0`,
     `cat <&3 & r=$!`,
