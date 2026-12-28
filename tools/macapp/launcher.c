@@ -507,6 +507,8 @@ static void make_menu(void)
     item(m, L("Minimize", "Minimalizuj"), "performMiniaturize:", "m", 0);
     item(m, L("Zoom", "Powiększ"), "performZoom:", "", 0);
     item(m, L("Enter Full Screen", "Pełny ekran"), "toggleFullScreen:", "f", CMD | CTRL);
+    // of the web view itself: a way back when the page is blank and answers nothing
+    item(m, L("Reload the Window", "Wczytaj okno ponownie"), "reload:", "r", CMD | OPT);
     MSG(void, id)(app, SL("setMainMenu:"), bar);
     MSG(void, id)(app, SL("setWindowsMenu:"), m);
 }
