@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Arkadiusz Raj, hijax_pl
 // SSH: the connections to the hosts of ~/.ssh/config (or user@host:port), their SFTP,
-// commands, shells, tunnels (-L) and X11. Nothing is installed on the remote side.
+// commands, shells, tunnels (-L, -R, -D) and X11. Nothing is installed on the remote side.
 //
 // A connection that needs something of the user (a password, the passphrase of a key, the
 // trust of a new host key) fails with SshNeed; the page asks and connects again with the
 // answer. The answers are kept in memory while the server runs, so a dropped connection is
-// made again without asking.
+// made again without asking. A program may give a Keeper: a place of the system for the answers the
+// user asked to be remembered; they are taken from there before the user is asked.
 
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
@@ -13,9 +14,11 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Duplex } from "node:stream";
-import ssh2, { type Client, type ClientChannel, type SFTPWrapper } from "ssh2";
+import type { Client, ClientChannel, SFTPWrapper } from "ssh2";
+import ssh2 from "./ssh2.js";
 import { configuredHosts, parseSshConfig, resolveHost, type SshHostConfig } from "../shared/sshconfig.js";
 import { captureOutput } from "./output.js";
+import { hello, reply, request } from "./socks.js";
 import { checkHostKey, fingerprint, hostToken, keyTypeOf, knownHostsLine, knownTypes, parseKnownHosts } from "./knownhosts.js";
 
 // ssh2 is CommonJS: its parts from the default export
@@ -60,15 +63,28 @@ export interface Answer {
   key?: string;
   /** the fingerprint the user trusts */
   accept?: string;
+  /** the password or the passphrase is given to the Keeper once it let the user in */
+  remember?: boolean;
+}
+
+/** where secrets are remembered; `id`: "password:user@host:port" or "key:" and the file */
+export interface Keeper {
+  find(id: string): Promise<string | null>;
+  keep(id: string, secret: string): Promise<unknown>;
+  forget(id: string): Promise<unknown>;
 }
 
 interface Secrets {
   password?: string;
   passphrases: Map<string, string>;
   accepted?: string;
+  /** to be remembered when they turn out right, by their ids */
+  keep: Map<string, string>;
 }
 
 export interface TunnelInfo {
+  /** none: a port of the host here (-L); "remote": a port of this computer there (-R); "socks": a proxy here (-D) */
+  kind?: "remote" | "socks";
   localPort: number;
   remoteHost: string;
   remotePort: number;
@@ -192,6 +208,10 @@ export class SshConn {
   private sftpP: Promise<SFTPWrapper> | null = null;
   private connecting: Promise<void> | null = null;
   readonly tunnels = new Map<number, { server: net.Server; info: TunnelInfo; sockets: Set<net.Socket> }>();
+  /** by the port on the host: those that go the other way (-R) */
+  readonly reverse = new Map<number, TunnelInfo>();
+  /** what goes through each of them now */
+  private readonly carried = new Map<number, Set<net.Socket>>();
   /** the remote home: where a relative path starts */
   home = "/";
 
@@ -265,8 +285,33 @@ export class SshConn {
             if (this.client === c) {
               this.client = null;
               this.sftpP = null;
+              this.again();
             }
           });
+          c.on("tcp connection", (d, accept, reject) => {
+            const info = this.reverse.get(d.destPort);
+            if (!info) return reject();
+            const s = net.connect(info.localPort, "127.0.0.1");
+            s.once("error", () => reject());
+            s.once("connect", () => {
+              s.removeAllListeners("error");
+              const ch = accept();
+              info.active++;
+              const all = this.carried.get(d.destPort) ?? new Set();
+              this.carried.set(d.destPort, all.add(s));
+              s.on("error", () => ch.close());
+              // ended here without a word (the tunnel closed): the other side is told
+              s.on("close", () => ch.close());
+              ch.on("close", () => {
+                info.active--;
+                all.delete(s);
+                s.destroy();
+              });
+              s.pipe(ch).pipe(s);
+            });
+          });
+          // the host forgot them with the connection before
+          for (const port of this.reverse.keys()) c.forwardIn("localhost", port, (err) => err && console.error(`${this.alias}: port ${port}: ${err.message}`));
           c.on("x11", (_info, accept, reject) => {
             const x = localX11();
             if (!x) return reject();
@@ -382,28 +427,118 @@ export class SshConn {
    */
   async addTunnel(remotePort: number, remoteHost = "127.0.0.1", localPort?: number): Promise<TunnelInfo> {
     await this.ensure();
-    for (const t of this.tunnels.values()) if (t.info.remotePort === remotePort && t.info.remoteHost === remoteHost) return t.info;
+    for (const t of this.tunnels.values()) if (!t.info.kind && t.info.remotePort === remotePort && t.info.remoteHost === remoteHost) return t.info;
     const info: TunnelInfo = { localPort: 0, remoteHost, remotePort, host: this.alias, active: 0 };
+    return this.listen(info, (sock) => this.carry(info, sock, remoteHost, remotePort), localPort ?? remotePort, !localPort);
+  }
+
+  /** a SOCKS5 proxy here: what goes through it goes out of the host (-D) */
+  async addSocks(localPort?: number): Promise<TunnelInfo> {
+    await this.ensure();
+    for (const t of this.tunnels.values()) if (t.info.kind === "socks" && (!localPort || t.info.localPort === localPort)) return t.info;
+    const info: TunnelInfo = { kind: "socks", localPort: 0, remoteHost: "", remotePort: 0, host: this.alias, active: 0 };
+    const talk = (sock: net.Socket) => {
+      let got: Buffer = Buffer.alloc(0);
+      let step = hello;
+      const late = setTimeout(() => sock.destroy(), 30_000);
+      sock.on("close", () => clearTimeout(late));
+      sock.on("error", () => sock.destroy());
+      const data = (b: Buffer) => {
+        got = Buffer.concat([got, b]);
+        for (;;) {
+          const x = step(got);
+          if (x.is === "more") return;
+          if (x.is === "no") return void sock.end(x.reply);
+          got = x.rest;
+          if (x.is === "hello") {
+            sock.write(x.reply);
+            step = request;
+            continue;
+          }
+          clearTimeout(late);
+          sock.off("data", data);
+          sock.pause();
+          if (got.length) sock.unshift(got);
+          return this.carry(info, sock, x.host, x.port, (ok) => sock.write(reply(ok ? 0 : 5)));
+        }
+      };
+      sock.on("data", data);
+      sock.resume();
+    };
+    return this.listen(info, talk, localPort ?? 1080, !localPort);
+  }
+
+  /** a port of the host that leads to one of this computer (-R): on the host's own loopback, as sshd has it unless told otherwise */
+  async addReverse(remotePort: number, localPort: number): Promise<TunnelInfo> {
+    await this.ensure();
+    const there = this.reverse.get(remotePort);
+    if (there) {
+      there.localPort = localPort;
+      return there;
+    }
+    await new Promise<void>((resolve, reject) => this.client!.forwardIn("localhost", remotePort, (err) => (err ? reject(new Error(`${this.alias}: port ${remotePort} is taken there, or the host allows no such tunnels`)) : resolve())));
+    const info: TunnelInfo = { kind: "remote", localPort, remoteHost: "localhost", remotePort, host: this.alias, active: 0 };
+    this.reverse.set(remotePort, info);
+    return info;
+  }
+
+  closeReverse(remotePort: number): boolean {
+    if (!this.reverse.delete(remotePort)) return false;
+    for (const s of this.carried.get(remotePort) ?? []) s.destroy();
+    this.carried.delete(remotePort);
+    try {
+      this.client?.unforwardIn("localhost", remotePort, () => {});
+    } catch {
+      // the connection goes just now
+    }
+    return true;
+  }
+
+  private retry?: ReturnType<typeof setTimeout>;
+  /** nothing here asks for a connection that only the host uses: it is made again while there is a tunnel for it */
+  private again(): void {
+    clearTimeout(this.retry);
+    if (!this.reverse.size) return;
+    this.retry = setTimeout(() => {
+      if (this.client || !this.reverse.size) return;
+      // what needs the user waits for the user
+      this.ensure().catch((e) => e instanceof SshNeed || e instanceof HostKeyChanged || this.again());
+    }, 5000);
+    this.retry.unref();
+  }
+
+  /** a connection made here taken to a port seen from the host */
+  private carry(info: TunnelInfo, sock: net.Socket, host: string, port: number, said?: (ok: boolean) => void): void {
+    const fail = () => {
+      said?.(false);
+      sock.destroySoon();
+    };
+    this.ensure()
+      .then(() =>
+        this.client!.forwardOut("127.0.0.1", sock.remotePort ?? 0, host, port, (err, ch) => {
+          if (err) return fail();
+          said?.(true);
+          info.active++;
+          sock.on("error", () => ch.close());
+          sock.on("close", () => ch.close());
+          ch.on("close", () => {
+            info.active--;
+            sock.destroy();
+          });
+          sock.pipe(ch).pipe(sock);
+          sock.resume();
+        }),
+      )
+      .catch(fail);
+  }
+
+  private async listen(info: TunnelInfo, on: (sock: net.Socket) => void, port: number, orAny: boolean): Promise<TunnelInfo> {
     const sockets = new Set<net.Socket>();
     const server = net.createServer((sock) => {
       sockets.add(sock);
       sock.on("close", () => sockets.delete(sock));
       sock.pause();
-      this.ensure()
-        .then(() =>
-          this.client!.forwardOut("127.0.0.1", sock.remotePort ?? 0, remoteHost, remotePort, (err, ch) => {
-            if (err) return sock.destroy();
-            info.active++;
-            sock.on("error", () => ch.close());
-            ch.on("close", () => {
-              info.active--;
-              sock.destroy();
-            });
-            sock.pipe(ch).pipe(sock);
-            sock.resume();
-          }),
-        )
-        .catch(() => sock.destroy());
+      on(sock);
     });
     const listen = (port: number) =>
       new Promise<number>((resolve, reject) => {
@@ -414,9 +549,9 @@ export class SshConn {
         });
       });
     try {
-      info.localPort = await listen(localPort ?? remotePort);
+      info.localPort = await listen(port);
     } catch (e) {
-      if (localPort) throw e;
+      if (!orAny) throw e;
       info.localPort = await listen(0);
     }
     this.tunnels.set(info.localPort, { server, info, sockets });
@@ -435,6 +570,8 @@ export class SshConn {
 
   close(): void {
     for (const p of [...this.tunnels.keys()]) this.closeTunnel(p);
+    this.reverse.clear();
+    clearTimeout(this.retry);
     this.client?.end();
     this.client = null;
     this.sftpP = null;
@@ -449,6 +586,8 @@ const SLEEP_GAP_MS = 10_000;
 export class SshManager {
   private readonly conns = new Map<string, SshConn>();
   private readonly secrets = new Map<string, Secrets>();
+  /** where the answers are remembered, if the program has such a place */
+  keeper?: Keeper;
 
   /** `config`: where a name leads (a program with hosts of its own beside ~/.ssh/config gives its own) */
   constructor(readonly config: (alias: string) => SshHostConfig = hostConfig) {
@@ -477,16 +616,48 @@ export class SshManager {
     if (a.password !== undefined) s.password = a.password;
     if (a.passphrase !== undefined && a.key) s.passphrases.set(a.key, a.passphrase);
     if (a.accept) s.accepted = a.accept;
+    if (a.remember && a.password !== undefined) s.keep.set(this.passwordId(a.host), a.password);
+    if (a.remember && a.passphrase !== undefined && a.key) s.keep.set(`key:${a.key}`, a.passphrase);
+  }
+  /** by where it leads, not by the name: the same name may lead to another host tomorrow */
+  private passwordId(alias: string): string {
+    const c = this.config(alias);
+    return `password:${c.user ?? localUser}@${c.hostName}:${c.port}`;
+  }
+  /** the answer remembered for what is asked, given; false: there is none, or it was wrong */
+  private async remembered(need: Need, tried: Set<string>): Promise<boolean> {
+    if (!this.keeper || need.need === "hostkey") return false;
+    const id = need.need === "password" ? this.passwordId(need.host) : `key:${need.key}`;
+    if (tried.has(id)) {
+      // refused: not tried again at every connection, which could lock the account
+      await this.keeper.forget(id).catch(() => {});
+      return false;
+    }
+    tried.add(id);
+    const secret = await this.keeper.find(id).catch(() => null);
+    if (secret === null) return false;
+    this.answer(need.need === "password" ? { host: need.host, password: secret } : { host: need.host, passphrase: secret, key: need.key });
+    return true;
   }
 
   private secretsOf(alias: string): Secrets {
     let s = this.secrets.get(alias);
-    if (!s) this.secrets.set(alias, (s = { passphrases: new Map() }));
+    if (!s) this.secrets.set(alias, (s = { passphrases: new Map(), keep: new Map() }));
     return s;
   }
 
   /** a connected client to a host, through its jump hosts; SshNeed when something is missing */
   async open(alias: string, depth = 0): Promise<Client> {
+    const tried = new Set<string>();
+    for (;;)
+      try {
+        return await this.openOnce(alias, depth);
+      } catch (e) {
+        if (!(e instanceof SshNeed) || !(await this.remembered(e.info, tried))) throw e;
+      }
+  }
+
+  private async openOnce(alias: string, depth: number): Promise<Client> {
     if (depth > 5) throw new Error("ProxyJump: too many hops");
     const cfg = this.config(alias);
     let sock: Duplex | undefined;
@@ -548,7 +719,11 @@ export class SshManager {
       if (parsed instanceof Error) {
         if (/encrypted|passphrase/i.test(parsed.message)) {
           lockedKey ??= file;
-          if (passphrase !== undefined) secrets.passphrases.delete(file); // a wrong one: asked again
+          if (passphrase !== undefined) {
+            // a wrong one: asked again
+            secrets.passphrases.delete(file);
+            secrets.keep.delete(`key:${file}`);
+          }
         }
         continue;
       }
@@ -569,13 +744,29 @@ export class SshManager {
       const c = new ssh2.Client();
       let need: Need | null = null;
       let triedPassword = false;
-      c.on("ready", () => resolve(c));
+      c.on("ready", () => {
+        up = true;
+        resolve(c);
+        for (const [id, secret] of secrets.keep) {
+          // a password that was not asked for may be wrong
+          if (id.startsWith("password:") && !triedPassword) continue;
+          secrets.keep.delete(id);
+          void this.keeper?.keep(id, secret).catch((e: Error) => console.error(`not remembered: ${e.message}`));
+        }
+      });
+      let up = false;
       c.on("error", (err: Error & { level?: string }) => {
+        // later nobody waits for it: written down, or a lost connection has no reason
+        if (up) return console.error(`${alias}: the connection ended: ${err.level ? `${err.level}: ` : ""}${err.stack ?? err.message}`);
         if (need) return reject(new SshNeed(need));
         if (err.level === "client-authentication") {
           // a key that could not be read without its passphrase first, then the password
           if (lockedKey) return reject(new SshNeed({ need: "passphrase", host: alias, key: lockedKey }));
-          if (triedPassword) secrets.password = undefined; // wrong: asked again
+          if (triedPassword) {
+            // wrong: asked again
+            secrets.password = undefined;
+            secrets.keep.delete(this.passwordId(alias));
+          }
           return reject(new SshNeed({ need: "password", host: alias, prompt: `${username}@${cfg.hostName}'s password` }));
         }
         reject(err);
