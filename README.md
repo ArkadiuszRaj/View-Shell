@@ -26,6 +26,7 @@
 | `LICENSE.txt` | the freeware license of every View program (English, then Polish); each program's `LICENSE` is a copy of it (CAD View: the GPL, its own) | below |
 | `tools/third_party.mjs` | THIRD-PARTY-NOTICES of a package: Node.js, the production node_modules, what the page bundles, with their licenses' texts | below |
 | `tools/mk_release.sh` | a release: the packages through the gate, the manual's PDFs, the notes with the SHA-256 table and the short list of changes, published on GitHub | below |
+| `server/clipboard.ts` | Paste of a menu in the window of the macOS application, where a page may not read the clipboard: `pastesHere()` says the page is to ask the server, `readClipboard()` gives the text (`pbpaste`) | – |
 | `tools/macapp/`, `server/launcher.ts` | the macOS application of a release, `<id>-<version>-macos-<arch>.zip` with `<Name>.app` (its own window, WKWebView): `mk_macapp.sh` builds it on Linux (zig, rcodesign), `watchLauncher(stop)` ends the server with its window | below |
 | `docs/testy-manualne-wspolne.md` | the family's manual test plan (Polish): install, start and end, the address guard, update, About, the window, theme and language, help, touch, a lost server; cases `TM-WSP-…` the programs' own plans refer to | below |
 | `tools/chromium.mjs` | the Chromium of a program's browser tests (`e2e/harness.ts`): `VIEW_CHROMIUM`, the program's own variable, else Playwright's own, else the newest installed | below |
