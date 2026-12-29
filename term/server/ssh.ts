@@ -8,17 +8,19 @@
 // made again without asking. A program may give a Keeper: a place of the system for the answers the
 // user asked to be remembered; they are taken from there before the user is asked.
 
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Duplex } from "node:stream";
-import type { Client, ClientChannel, SFTPWrapper } from "ssh2";
+import type { Client, ClientChannel, ExecOptions, SFTPWrapper } from "ssh2";
 import ssh2 from "./ssh2.js";
 import { configuredHosts, parseSshConfig, resolveHost, type SshHostConfig } from "../shared/sshconfig.js";
 import { captureOutput } from "./output.js";
 import { hello, reply, request } from "./socks.js";
+import { carryX11, xKind } from "./xserver.js";
 import { checkHostKey, fingerprint, hostToken, keyTypeOf, knownHostsLine, knownTypes, parseKnownHosts } from "./knownhosts.js";
 
 // ssh2 is CommonJS: its parts from the default export
@@ -183,25 +185,8 @@ function commandSocket(cmd: string): Duplex {
   return d;
 }
 
-/** the local X display: its socket and its cookie (xauth), or null */
-/** the X server of this computer (DISPLAY), or null */
-export function localX11(): { connect: () => net.Socket; cookie?: string } | null {
-  const display = process.env.DISPLAY;
-  if (!display) return null;
-  const m = /^(.*):(\d+)(?:\.\d+)?$/.exec(display);
-  if (!m) return null;
-  const host = m[1];
-  const n = Number(m[2]);
-  let cookie: string | undefined;
-  try {
-    const out = execFileSync("xauth", ["list", display], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    cookie = /MIT-MAGIC-COOKIE-1\s+([0-9a-f]+)/i.exec(out)?.[1];
-  } catch {
-    /* no xauth: the server may not need a cookie */
-  }
-  const connect = !host || host === "unix" ? () => net.connect(`/tmp/.X11-unix/X${n}`) : () => net.connect(6000 + n, host);
-  return { connect, cookie };
-}
+/** the windows of its programs here: asked for (an error when they cannot be), or where they can be */
+export type X11Want = boolean | "try";
 
 export class SshConn {
   client: Client | null = null;
@@ -312,15 +297,8 @@ export class SshConn {
           });
           // the host forgot them with the connection before
           for (const port of this.reverse.keys()) c.forwardIn("localhost", port, (err) => err && console.error(`${this.alias}: port ${port}: ${err.message}`));
-          c.on("x11", (_info, accept, reject) => {
-            const x = localX11();
-            if (!x) return reject();
-            const ch = accept();
-            const s = x.connect();
-            s.on("error", () => ch.close());
-            ch.on("close", () => s.destroy());
-            s.pipe(ch).pipe(s);
-          });
+          c.on("x11", (_info, accept) => void carryX11(accept(), this.xCookie));
+          this.xRefused = false;
         })
         .then(() => this.sftp())
         .then(
@@ -385,40 +363,39 @@ export class SshConn {
   }
 
   /** a command's output as a stream (a download) */
-  async execStream(cmd: string): Promise<ClientChannel> {
+  async execStream(cmd: string, x11: X11Want = false): Promise<ClientChannel> {
+    return this.start(cmd, {}, x11);
+  }
+
+  /** what the programs of the host show to be let in to the X server here: made up, good for nothing else */
+  private readonly xCookie = randomBytes(16).toString("hex");
+  /** the host does not forward X11 (its sshd_config, or no xauth there) */
+  xRefused = false;
+
+  /** a command started, with X11 when asked: "try" goes on without it where it cannot be */
+  private async start(cmd: string, opts: ExecOptions, x11: X11Want): Promise<ClientChannel> {
     await this.ensure();
-    return new Promise((resolve, reject) => this.client!.exec(cmd, (err, ch) => (err ? reject(err) : resolve(ch))));
+    if (x11 === true && !xKind()) throw new Error("X11: no X server on this computer");
+    const go = (o: ExecOptions) => new Promise<ClientChannel>((resolve, reject) => this.client!.exec(cmd, o, (err, ch) => (err ? reject(err) : resolve(ch))));
+    if (!x11 || !xKind() || (x11 === "try" && this.xRefused)) return go(opts);
+    try {
+      return await go({ ...opts, x11: { single: false, screen: 0, protocol: "MIT-MAGIC-COOKIE-1", cookie: this.xCookie } });
+    } catch (e) {
+      if (!/X11/.test((e as Error).message)) throw e;
+      this.xRefused = true;
+      if (x11 === true) throw new Error(`${this.alias} does not forward X11: X11Forwarding in its sshd_config, and xauth`);
+      return go(opts);
+    }
   }
 
   /** a login shell in a folder (or `command`, a whole script), in a pty; X11 forwarded when asked */
-  async shell(cwd: string, cols: number, rows: number, x11: boolean, command?: string): Promise<ClientChannel> {
-    await this.ensure();
-    const x = x11 ? localX11() : null;
-    if (x11) {
-      // a display that does not answer (DISPLAY of an SSH session long gone): said, not hung on
-      const ok =
-        !!x &&
-        (await new Promise<boolean>((resolve) => {
-          const s = x.connect();
-          const done = (v: boolean) => {
-            clearTimeout(t);
-            s.destroy();
-            resolve(v);
-          };
-          const t = setTimeout(() => done(false), 1500);
-          s.once("connect", () => done(true));
-          s.once("error", () => done(false));
-        }));
-      if (!ok) throw new Error(`X11: the local display ${process.env.DISPLAY ?? "(DISPLAY not set)"} does not answer`);
-    }
+  async shell(cwd: string, cols: number, rows: number, x11: X11Want, command?: string): Promise<ClientChannel> {
     const opts = {
       pty: { term: "xterm-256color", cols, rows },
-      ...(x ? { x11: { single: false, screen: 0, ...(x.cookie ? { protocol: "MIT-MAGIC-COOKIE-1", cookie: x.cookie } : {}) } } : {}),
       // ssh2 forwards the agent per channel; its types miss the option
       ...(this.cfg.forwardAgent && process.env.SSH_AUTH_SOCK ? { agentForward: true } : {}),
     };
-    const cmd = command ?? `cd ${q(cwd)} 2>/dev/null; exec "\${SHELL:-/bin/sh}" -l`;
-    return new Promise((resolve, reject) => this.client!.exec(cmd, opts, (err, ch) => (err ? reject(err) : resolve(ch))));
+    return this.start(command ?? `cd ${q(cwd)} 2>/dev/null; exec "\${SHELL:-/bin/sh}" -l`, opts, x11);
   }
 
   /**
