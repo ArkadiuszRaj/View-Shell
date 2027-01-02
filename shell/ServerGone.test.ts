@@ -117,8 +117,8 @@ describe("the banner", () => {
   it("down: in English and in Polish, a role=alert", () => {
     const en = html({ lang: "en", state: "down" });
     expect(en).toContain('role="alert"');
-    expect(en).toContain(SERVER_GONE_TEXTS.en.gone.replace(/'/g, "&#x27;"));
-    expect(html({ lang: "pl-PL", state: "down" })).toContain(SERVER_GONE_TEXTS.pl.gone);
+    expect(en).toContain(">The application is not running.<");
+    expect(html({ lang: "pl-PL", state: "down" })).toContain(">Aplikacja nie działa.<");
     expect(html({ lang: "pl", state: "down", text: "Własny tekst" })).toContain("Własny tekst");
   });
   it("restarted: Reload", () => {

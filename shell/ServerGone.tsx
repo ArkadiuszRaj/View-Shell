@@ -4,7 +4,7 @@
 // the stream breaks, and without this the page went on looking alive while its commands vanished.
 // connectAlive opens the stream in place of `new EventSource(url)` and watches it:
 // - broken for longer than graceMs (2 s: a reload, a short hiccup are no news): "down", the
-//   banner <ServerGone> says the server has stopped and to start the program again;
+//   banner <ServerGone> says the application is not running, and no more than that;
 // - back on the same address (the computer slept, the network came back, the program was started
 //   again on the same port): "up", the banner goes by itself; a stream the browser gave up
 //   (refused, not an event stream) is opened again every retryMs (3 s);
@@ -146,15 +146,13 @@ export function useServerAlive(): AliveState {
 
 export const SERVER_GONE_TEXTS = {
   en: {
-    gone: "The program's server has stopped: start it again from the menu or Start View.",
-    waiting: "The page will connect again by itself if the server comes back.",
+    gone: "The application is not running.",
     restarted: "The program's server was started again: reload the page to go on.",
     reload: "Reload",
     offline: "The program's server does not answer, so this was not done: try again once it is back.",
   },
   pl: {
-    gone: "Serwer programu przestał działać: uruchom go ponownie z menu albo ze Start View.",
-    waiting: "Strona połączy się sama, gdy serwer wróci.",
+    gone: "Aplikacja nie działa.",
     restarted: "Serwer programu uruchomiono ponownie: wczytaj stronę jeszcze raz, żeby pracować dalej.",
     reload: "Wczytaj ponownie",
     offline: "Serwer programu nie odpowiada, więc tego nie zrobiono: spróbuj ponownie, gdy wróci.",
@@ -210,10 +208,7 @@ export function ServerGoneBanner({ lang, state: s, text }: { lang?: string; stat
           </button>
         </>
       ) : (
-        <>
-          <span className="server-gone-text">{text ?? T.gone}</span>
-          <span className="server-gone-wait">{T.waiting}</span>
-        </>
+        <span className="server-gone-text">{text ?? T.gone}</span>
       )}
     </div>
   );

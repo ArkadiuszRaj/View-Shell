@@ -397,8 +397,7 @@ klawiatura ekranowa nie ma Esc.
 
 **Serwer zniknął** (zabity, awaria, koniec pracy): strona nie może wyglądać na działającą.
 Strumień `/api/alive` otwiera `connectAlive` (`shell/ServerGone.tsx`), a `<ServerGone>` mówi
-czerwonym paskiem na górze strony, że serwer programu przestał działać i trzeba go uruchomić
-ponownie (z menu albo ze Start View); pasek znika sam, gdy serwer wróci pod tym samym adresem,
+czerwonym paskiem na dole strony „Aplikacja nie działa.”, bez rad, jak ją uruchomić; pasek znika sam, gdy serwer wróci pod tym samym adresem,
 a po innym przebiegu serwera daje Wczytaj ponownie.
 
 ## 11. Dotyk
@@ -619,7 +618,7 @@ pierwszym programie, który ich potrzebuje, i dokłada do `shell/`:
 | `HelpPanel` (zagnieżdżone listy, `<img>`, kotwice bez polskich znaków, kilka dokumentów) | `Help.tsx` | SELtrace, GED View (`Help.tsx`), PC View, SELect |
 | `storage` (`stored` / `store`) | `store.ts` | GED View |
 | `loadPrefs` (wybory strony trzymane przez serwer, `registerPrefs`, `/api/prefs`: przetrwają start na innym porcie) | `prefs.ts`, `server/prefs.ts` | nowe (12.2026); `upgrade.json` z `upgrade/` |
-| `connectAlive`, `ServerGone` (pasek „serwer przestał działać”, powrót pod tym samym adresem, Wczytaj ponownie po innym przebiegu) | `ServerGone.tsx` | Start View (`lost`), SELforge (`LinkBanner.tsx`) (12.2026) |
+| `connectAlive`, `ServerGone` (pasek „Aplikacja nie działa”, powrót pod tym samym adresem, Wczytaj ponownie po innym przebiegu) | `ServerGone.tsx` | Start View (`lost`), SELforge (`LinkBanner.tsx`) (12.2026) |
 | `About` (Pomoc › O programie), `/api/about`, lista zmian przy budowaniu | `About.tsx`, `about/`, `tools/about.mjs` | nowe (12.2026); okna „O programie” CAD View, FITS View, Part View i in. |
 | `Confirm` (pytanie: Zapisz / Nie zapisuj / Anuluj, Zastąp / Anuluj), `useConfirm`, `guardUnsaved`, `writeAsking` (409 jako pytanie o zastąpienie), `guardUnload` (zamknięcie strony ze zmianami) | `Confirm.tsx`, `unsaved.ts` | MORSE Editor (12.2026) |
 | zmienne `--hit`, style stref | `shell.css` | GED View (`:root`), SELtrace |

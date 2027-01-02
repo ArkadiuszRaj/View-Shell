@@ -472,10 +472,8 @@ i przybliża zwyczajnie.
 2. Poczekaj 5 s; spróbuj polecenia z menu (otwórz plik, panel, O programie).
 3. Uruchom program ponownie.
 
-**Wynik:** strona mówi wyraźnie, że program (jego usługa) nie działa i że trzeba go uruchomić
-ponownie, zamiast wyglądać na działającą albo pokazywać puste panele: najpóźniej po 2–3 s na górze
-strony czerwony pasek „Serwer programu przestał działać: uruchom go ponownie z menu albo ze Start
-View.” / „The program's server has stopped: start it again from the menu or Start View.”
+**Wynik:** strona mówi wyraźnie, że program (jego usługa) nie działa, zamiast wyglądać na działającą albo pokazywać puste panele: najpóźniej po 2–3 s na dole
+strony czerwony pasek „Aplikacja nie działa.” / „The application is not running.”
 (View-Shell `shell/ServerGone.tsx`, W-04 poprawione; Start View i Flow View mówią w nim własnymi
 słowami; własne komunikaty mają nadal SELforge (zasłona „Łączę ponownie…” z kopiami niezapisanych
 zmian), CIQ View (okno z poleceniem uruchomienia serwera) i PC View (usługa: „utracono połączenie
